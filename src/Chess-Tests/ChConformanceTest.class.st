@@ -16,12 +16,29 @@ ChConformanceTest >> testGameReport [
 	folder / 'games.pgn' writeStreamDo: [ :stream | stream << '1. e4 {a b} (1. d4 $5) *' ].
 	report := ChGameReport new.
 	report read: folder / 'games.pgn' report: folder / 'report.txt' written: folder / 'written.pgn'.
-	self assert: report summary equals: '1 games, 3 positions, 0 games not read back the same'.
-	self assert: (folder / 'report.txt') contents lines equals: #( 'game 1 *'
-		   '0||||rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1|20|ongoing|ongoing||'
-		   '1|e2e4|e4||rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|20|ongoing|ongoing||a b'
-		   '1|d2d4|d4|5|rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1|20|ongoing|ongoing||' ).
-	self assert: (folder / 'written.pgn') contents equals: (self lines: #( '1. e4 { a b } ( 1. d4 $5 ) *' '' '' ))
+	self assert: report summary equals: '1 games, 3 positions, 0 games not read back the same, 0 unreadable games'.
+	self
+		assert: (folder / 'report.txt') contents lines
+		equals: #( 'game 1 *' '0||||rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1|20|ongoing|ongoing||'
+			   '1|e2e4|e4||rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1|20|ongoing|ongoing||a b'
+			   '1|d2d4|d4|5|rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1|20|ongoing|ongoing||' ).
+	self assert: (folder / 'written.pgn') contents equals: (self lines: #( '1. e4 { a b } ( 1. d4 $5 ) *'
+	    '' '' ))
+]
+
+{ #category : 'tests' }
+ChConformanceTest >> testGameReportOfUnreadableGame [
+
+	| folder report |
+	folder := FileSystem memory workingDirectory.
+	folder / 'games.pgn' writeStreamDo: [ :stream |
+		stream << (self lines: #( '[FEN "?"]' '' '1. e4 1-0' '' '[White "Anna"]' '' '*' )) ].
+	report := ChGameReport new.
+	report read: folder / 'games.pgn' report: folder / 'report.txt' written: folder / 'written.pgn'.
+	self assertCollection: report errors equals: #( 'line 1, column 8: a FEN has at least 4 fields' ) asOrderedCollection.
+	self
+		assert: (folder / 'report.txt') contents lines
+		equals: #( 'unreadable game' 'game 1 *' '0||||rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1|20|ongoing|ongoing||' )
 ]
 
 { #category : 'tests' }

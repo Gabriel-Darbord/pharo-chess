@@ -63,15 +63,18 @@ def write_game(game, output):
 
 
 def main(source, target):
-    number = 0
+    number = unreadable = 0
     with open(source, encoding="utf-8-sig") as games, open(target, "w", encoding="utf-8", newline="\n") as output:
         while (game := chess.pgn.read_game(games)) is not None:
-            number += 1
             if game.errors:
-                sys.exit(f"game {number}: {game.errors[0]}")
+                unreadable += 1
+                print("unreadable game", file=output)
+                print(f"{source}, unreadable: {game.errors[0]}")
+                continue
+            number += 1
             print(f"game {number} {game.headers['Result']}", file=output)
             write_game(game, output)
-    print(f"{number} games")
+    print(f"{source}: {number} games, {unreadable} unreadable")
 
 
 if __name__ == "__main__":

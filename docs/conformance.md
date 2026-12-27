@@ -43,6 +43,9 @@ each write one line, and the lines must be the same. A line holds:
 The library also writes each game in PGN again. It must read the same game back,
 and python-chess must read the same game too.
 
+The database has a few games that nobody can replay, because their first position
+is missing. Both libraries must refuse the same games.
+
 This runs in the workflow `optional.yml`, on games of standard chess and of
 Chess960. To run it yourself on macOS or Linux, you need `curl`, `zstd` and
 Python 3:

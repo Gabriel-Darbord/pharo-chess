@@ -14,6 +14,8 @@ I write a line for each game, with its number and its result, then a line for ea
 - how the game ended there, without and with the claim of a player
 - the comment before the move and the one after it, with single spaces
 
+A game that cannot be read, because a move is not legal or the first position is not known, is the line `unreadable game`. `errors` tells what is wrong in it.
+
 I also write each game again in PGN, on `written`, and count those that I do not read back the same. The script `conformance/report.py` makes the same report with python-chess.
 "
 Class {
@@ -24,11 +26,20 @@ Class {
 		'written',
 		'games',
 		'positions',
-		'differences'
+		'differences',
+		'errors'
 	],
 	#category : 'Chess-Conformance',
 	#package : 'Chess-Conformance'
 }
+
+{ #category : 'private' }
+ChGameReport >> addError: anError [
+
+	errors add: anError messageText.
+	report << 'unreadable game'.
+	report lf
+]
 
 { #category : 'private' }
 ChGameReport >> addFields: aCollection [
@@ -67,13 +78,21 @@ ChGameReport >> differences [
 	^ differences
 ]
 
+{ #category : 'accessing' }
+ChGameReport >> errors [
+	"Answer what is wrong in each game that cannot be read."
+
+	^ errors
+]
+
 { #category : 'initialization' }
 ChGameReport >> initialize [
 
 	super initialize.
 	games := 0.
 	positions := 0.
-	differences := 0
+	differences := 0.
+	errors := OrderedCollection new
 ]
 
 { #category : 'private' }
@@ -103,20 +122,21 @@ ChGameReport >> read: aFile report: aReportFile written: aPgnFile [
 	aReportFile ensureDelete.
 	aPgnFile ensureDelete.
 	aFile readStreamDo: [ :input |
-		aReportFile writeStreamDo: [ :reportStream |
-			aPgnFile writeStreamDo: [ :pgnStream |
-				report := reportStream.
-				written := pgnStream.
-				(ChPgnReader on: input) do: [ :game | self addGame: game ] ] ] ]
+			aReportFile writeStreamDo: [ :reportStream |
+					aPgnFile writeStreamDo: [ :pgnStream |
+							report := reportStream.
+							written := pgnStream.
+							(ChPgnReader on: input) do: [ :game | self addGame: game ] onError: [ :error | self addError: error ] ] ] ]
 ]
 
 { #category : 'accessing' }
 ChGameReport >> summary [
 
-	^ '{1} games, {2} positions, {3} games not read back the same' format: {
-		  games.
-		  positions.
-		  differences }
+	^ '{1} games, {2} positions, {3} games not read back the same, {4} unreadable games' format: {
+			  games.
+			  positions.
+			  differences.
+			  errors size }
 ]
 
 { #category : 'private' }

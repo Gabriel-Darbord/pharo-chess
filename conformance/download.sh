@@ -15,7 +15,6 @@ mkdir -p "$folder/downloads"
 fetch() {
   curl --fail --silent --show-error --location --retry 3 --output "$folder/downloads/$3" "$1"
   sum=$(shasum -a 256 "$folder/downloads/$3" | cut -d ' ' -f 1)
-  [ "$2" = 0 ] && echo "UNPINNED $1 $sum" && return
   if [ "$sum" != "$2" ]; then
     echo "$1 changed: its SHA-256 is $sum, not $2" >&2
     exit 1
@@ -33,9 +32,7 @@ fetch "$suites/random.perft" 8f7aee8acaa2a988cc117befceb7c0d8d3304fa5749861d561b
 fetch "$suites/chess960.perft" c60d64d9a18a88c243a856efc4fcab9ea43c190be4420d6c972f3b72f03c50ec chess960.perft
 cp "$folder"/downloads/*.perft "$folder"
 
-fetch "$lichess/standard/lichess_db_standard_rated_2013-01.pgn.zst" 0 standard.pgn.zst
-fetch "$lichess/chess960/lichess_db_chess960_rated_2018-01.pgn.zst" 0 chess960.pgn.zst
-curl -sSf "$lichess/standard/sha256sums.txt" | grep standard_rated_2013-01 || true
-curl -sSf "$lichess/chess960/sha256sums.txt" | grep chess960_rated_2018-01 || true
+fetch "$lichess/standard/lichess_db_standard_rated_2013-01.pgn.zst" aa40b3671fa3cf1072eb182892cd90b0e1e003a4a5943492f64b77e7f3fd1635 standard.pgn.zst
+fetch "$lichess/chess960/lichess_db_chess960_rated_2018-01.pgn.zst" 72228447d3945c62173c67e01dd15edbd7449d002ef5f4b28e69b7ce2a232b45 chess960.pgn.zst
 first 10000 standard
 first 5000 chess960

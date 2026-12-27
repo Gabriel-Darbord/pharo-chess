@@ -37,6 +37,7 @@ ChConformanceFilesTest >> testGames [
 			self traceCr: ('{1}: {2}' format: {
 						 file basename.
 						 report summary }).
+			report errors do: [ :error | self traceCr: error ].
 			self assert: report differences equals: 0 ]
 ]
 
