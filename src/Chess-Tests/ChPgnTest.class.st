@@ -29,6 +29,32 @@ ChPgnTest >> assertReadBack: aGame [
 	self assert: (copy hasSameContentAs: aGame)
 ]
 
+{ #category : 'asserting' }
+ChPgnTest >> assertReading: aCollection findsGamesOf: names errorsOnLines: numbers [
+	"The collection holds the lines of a file. A game without tags has an empty name."
+
+	| games errors |
+	games := OrderedCollection new.
+	errors := OrderedCollection new.
+	(ChPgnReader on: (self lines: aCollection) readStream)
+		do: [ :game | games add: (game tagAt: 'White') ]
+		onError: [ :error | errors add: error line ].
+	self assert: games asArray equals: names.
+	self assert: errors asArray equals: numbers
+]
+
+{ #category : 'tests - writing' }
+ChPgnTest >> testCommentThatLooksLikeAnotherGame [
+
+	| game |
+	game := ChGame new.
+	(game playSan: 'e4') comment: (self lines: #( 'see' '' '[White "Anna"]' '' '1. e4 { good' )).
+	self assertReadBack: game.
+	game := ChGame new.
+	(game playSan: 'e4') comment: (self lines: #( 'see' '' '[White "Anna"]' '' '1. e4 *' )).
+	self assertReadBack: game
+]
+
 { #category : 'tests - writing' }
 ChPgnTest >> testCommentWithABrace [
 	"Such a comment cannot stand between braces."
@@ -140,24 +166,90 @@ ChPgnTest >> testMissingResultComesFromTheTag [
 ]
 
 { #category : 'tests - errors' }
+ChPgnTest >> testReadingGoesOnAfterALineOfAnotherProgram [
+
+	self
+		assertReading: #( '[White "Anna"]' '' '1. e5 *' '' '% note' '[White "Boris"]' '' '1. e4 *' )
+		findsGamesOf: #( 'Boris' )
+		errorsOnLines: #( 3 )
+]
+
+{ #category : 'tests - errors' }
 ChPgnTest >> testReadingGoesOnAfterAnError [
 
-	| games errors |
-	games := OrderedCollection new.
-	errors := OrderedCollection new.
-	(ChPgnReader on: '[White "Anna"]
+	self
+		assertReading: #( '[White "Anna"]' '' '1. e5 *' '' '[White "Boris"]' '' '1. e4 (1. d4' '' '[White "Clara"]' '' '1. d4 *' )
+		findsGamesOf: #( 'Clara' )
+		errorsOnLines: #( 3 7 )
+]
 
-1. e5 *
+{ #category : 'tests - errors' }
+ChPgnTest >> testReadingGoesOnAfterAnErrorBeforeAComment [
+	"What is left of the wrong game can have results, tags and parentheses that do not count."
 
-[White "Boris"]
+	self
+		assertReading: #( '[White "Anna"]' '' '1. e5 { 1-0' '[White "Nobody"]' '} (1. d4 1-0) ; 0-1' 'e5 [%x] $1 *' '1. e4 *' )
+		findsGamesOf: #( '' )
+		errorsOnLines: #( 3 ).
+	self
+		assertReading: #( '[White "Anna"]' '' '1. e5 { oops *' '' '[White "Boris"]' '' '1. e4 { good } *' )
+		findsGamesOf: #( 'Boris' )
+		errorsOnLines: #( 3 )
+]
 
-1. e4 (1. d4
+{ #category : 'tests - errors' }
+ChPgnTest >> testReadingGoesOnAfterAnErrorInATag [
+	"The other tags and the moves of the wrong game are no game."
 
-[White "Clara"]
+	self
+		assertReading: #( '[White Anna]' '[Black "Zoe"]' '' '1. e4 *' '' '[White "Boris"]' '' '1. e4 *' )
+		findsGamesOf: #( 'Boris' )
+		errorsOnLines: #( 1 ).
+	self
+		assertReading: #( '[White "Anna"]' '[FEN "?"]' '' '1. e4 *' '[White "Boris"]' '' '1. e4 *' )
+		findsGamesOf: #( 'Boris' )
+		errorsOnLines: #( 2 ).
+	self
+		assertReading: #( '[FEN "?"]' '' '[FEN "?"]' '' '*' '' '[White "Boris"]' '' '1. e4 *' )
+		findsGamesOf: #( 'Boris' )
+		errorsOnLines: #( 1 3 )
+]
 
-1. d4 *' readStream) do: [ :game | games add: (game tagAt: 'White') ] onError: [ :error | errors add: error line ].
-	self assertCollection: games equals: #( 'Clara' ) asOrderedCollection.
-	self assertCollection: errors equals: #( 3 7 ) asOrderedCollection
+{ #category : 'tests - errors' }
+ChPgnTest >> testReadingGoesOnAfterAnUnclosedComment [
+
+	self
+		assertReading: #( '[White "Anna"]' '' '1. e4 { oops *' '' '[White "Boris"]' '' '1. e4 *' '' '[White "Clara"]' '' '1. e4 *' )
+		findsGamesOf: #( 'Boris' 'Clara' )
+		errorsOnLines: #( 3 ).
+	self
+		assertReading:
+		#( '[White "Anna"]' '' '1. e4 { oops *' '[White "Boris"]' '' '1. e4 { good } *' '' '[White "Clara"]' '' '1. e4 *' )
+		findsGamesOf: #( 'Boris' 'Clara' )
+		errorsOnLines: #( 3 ).
+	self assertReading: #( '1. e4 { oops *' '' '1. e4 *' ) findsGamesOf: #( '' ) errorsOnLines: #( 1 )
+]
+
+{ #category : 'tests - errors' }
+ChPgnTest >> testReadingGoesOnWithoutABlankLine [
+
+	self
+		assertReading: #( '[White "Anna"]' '' '1. e5 *' '[White "Boris"]' '' '1. e4 *' '' '[White "Clara"]' '' '1. e4 *' )
+		findsGamesOf: #( 'Boris' 'Clara' )
+		errorsOnLines: #( 3 ).
+	self
+		assertReading: #( '[White "Anna"]' '' '1. e5' '[White "Boris"]' '' '1. e4 *' )
+		findsGamesOf: #( 'Boris' )
+		errorsOnLines: #( 3 )
+]
+
+{ #category : 'tests - errors' }
+ChPgnTest >> testReadingGoesOnWithoutTags [
+
+	self assertReading: #( '1. e5 *' '' '1. e4 *' '' '1. d4 *' ) findsGamesOf: #( '' '' ) errorsOnLines: #( 1 ).
+	self assertReading: #( '1. e5 * 1. e4 *' ) findsGamesOf: #( '' ) errorsOnLines: #( 1 ).
+	self assertReading: #( '1. e5' '' '1. e4 *' ) findsGamesOf: #( '' ) errorsOnLines: #( 1 ).
+	self assertReading: #( '1. e4 (1. d4 *' '' '1. d4 *' ) findsGamesOf: #( '' ) errorsOnLines: #( 1 )
 ]
 
 { #category : 'tests - reading' }

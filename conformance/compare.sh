@@ -15,8 +15,12 @@ mkdir -p "$folder/python"
 
 for games in "$folder"/*.pgn; do
   name=$(basename "$games" .pgn)
-  python3 "$here/report.py" "$games" "$folder/python/$name.txt"
-  python3 "$here/report.py" "$folder/pharo/$name.pgn" "$folder/python/$name.written.txt"
+  python3 "$here/report.py" "$games" "$folder/python/$name.txt" &
+  first=$!
+  python3 "$here/report.py" "$folder/pharo/$name.pgn" "$folder/python/$name.written.txt" &
+  second=$!
+  wait "$first"
+  wait "$second"
   diff "$folder/python/$name.txt" "$folder/pharo/$name.txt" | head -20
   cmp "$folder/python/$name.txt" "$folder/pharo/$name.txt"
   grep -v '^unreadable game$' "$folder/python/$name.txt" | cmp - "$folder/python/$name.written.txt"

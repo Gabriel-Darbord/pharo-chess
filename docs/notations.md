@@ -131,3 +131,14 @@ errors := OrderedCollection new.
 games size. "1"
 errors asArray. "#(1)"
 ```
+
+After an error, the next game starts in one of these places:
+
+- after the result of the wrong game;
+- at a line that starts with a tag;
+- at `1.` after a blank line.
+
+A comment without its closing brace ends at the same places, but not at a result.
+There is one exception: when a closing brace comes later in the file, the comment
+goes on to it, as PGN says. It stops before that only when another comment opens
+after the tags of another game.

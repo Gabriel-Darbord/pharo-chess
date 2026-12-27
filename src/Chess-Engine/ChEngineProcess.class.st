@@ -52,6 +52,15 @@ ChEngineProcess >> closeStreams [
 ]
 
 { #category : 'private' }
+ChEngineProcess >> decode: aLine [
+	"UCI names no encoding, and engines write UTF-8. A line that is no UTF-8 keeps one character for each byte."
+
+	^ [ aLine asByteArray utf8Decoded ]
+		  on: ZnCharacterEncodingError
+		  do: [ aLine ]
+]
+
+{ #category : 'private' }
 ChEngineProcess >> failWith: aReason [
 
 	ChEngineError signal: ('{1} does not start: {2}' format: {
@@ -80,12 +89,13 @@ ChEngineProcess >> isCurrentSession [
 
 { #category : 'talking' }
 ChEngineProcess >> nextLines [
+	"The end of a line can still be missing, and with it a part of a character. So only whole lines are decoded."
 
 	| lines |
 	self isCurrentSession ifFalse: [ ^ #(  ) ].
-	lines := (partialLine , process stdoutStream reader upToEnd) splitOn: Character lf.
+	lines := partialLine , process stdoutStream reader upToEnd splitOn: Character lf.
 	partialLine := lines last.
-	^ lines allButLast collect: [ :line | line trimRight ]
+	^ lines allButLast collect: [ :line | (self decode: line) trimRight ]
 ]
 
 { #category : 'running' }

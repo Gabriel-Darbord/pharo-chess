@@ -53,10 +53,11 @@ ChPgnWriter >> write: aGame [
 
 { #category : 'private' }
 ChPgnWriter >> writeComment: aString [
+	"A comment with a brace in it cannot stand between braces: a closing one would end it, and an opening one can look like the comment of another game."
 
 	aString ifEmpty: [ ^ self ].
 	needsNumber := true.
-	(aString includes: $}) ifTrue: [ ^ self writeLineComment: aString ].
+	(aString includesAny: '{}') ifTrue: [ ^ self writeLineComment: aString ].
 	self writeToken: (String streamContents: [ :token | token << '{ ' << aString << ' }' ]).
 	(aString includes: Character lf) ifTrue: [ column := aString lines last size + 2 ]
 ]

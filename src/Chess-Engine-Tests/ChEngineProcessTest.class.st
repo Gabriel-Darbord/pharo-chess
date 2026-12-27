@@ -103,6 +103,48 @@ ChEngineProcessTest >> testLinesInPieces [
 ]
 
 { #category : 'tests - programs' }
+ChEngineProcessTest >> testLinesWithAccents [
+	"The two bytes of a character can come apart. The last line is Latin-1, not UTF-8."
+
+	| connection lines name |
+	name := 'J*r' copyReplaceAll: '*' with: (Character value: 233) asString.
+	connection := ChEngineProcess command: 'sh' arguments: #( '-c' 'printf "J\303"; sleep 0.2; printf "\251r\nJ\351r\n"' ).
+	connection open.
+	lines := OrderedCollection new.
+	[ connection isAlive ] whileTrue: [
+			lines addAll: connection nextLines.
+			10 milliSeconds wait ].
+	lines addAll: connection nextLines.
+	connection close.
+	self assert: lines asArray equals: {
+			name.
+			name }
+]
+
+{ #category : 'tests - programs' }
+ChEngineProcessTest >> testOptionWithAnAccentIsSentBack [
+	"The program plays e2e4 when it receives the bytes that it wrote."
+
+	| accent style |
+	accent := (Character value: 233) asString.
+	engine := ChUciEngine on: (ChEngineProcess command: 'sh' arguments: {
+				           '-c'.
+				           (' ' join:
+					            #( 'style=$(printf "\303\251l"); move=d2d4;' 'while read -r line; do case "$line" in'
+					               'uci) echo "id name $style"; echo "option name Style type combo default $style var $style var b"; echo uciok;;'
+					               'isready) echo readyok;;' '"setoption name Style value $style") move=e2e4;;'
+					               'go*) echo "bestmove $move";;' 'quit) exit;;' 'esac; done' )) }).
+	engine start.
+	self assert: engine name equals: (accent copyWith: $l).
+	style := engine options at: 'Style'.
+	self assert: style choices asArray equals: {
+			(accent copyWith: $l).
+			'b' }.
+	engine optionAt: 'Style' put: style default.
+	self assert: (engine bestMoveFor: ChPosition initial limit: (ChSearchLimit depth: 1)) uci equals: 'e2e4'
+]
+
+{ #category : 'tests - programs' }
 ChEngineProcessTest >> testProgramThatDoesNotEndIsKilled [
 
 	engine := ChUciEngine on: (ChEngineProcess command: 'sleep' arguments: #( '60' )).

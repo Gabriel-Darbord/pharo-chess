@@ -7,6 +7,8 @@ I read the characters of a PGN file for `ChPgnReader`, and know the line and the
 	scanner nextWord. ""'1'""
 
 I hold one line at a time, so a file of any size can be read. `peek` goes over blanks and line ends to the next character that matters. I leave out the lines that start with `%`, which PGN keeps for other programs.
+
+A comment without its closing brace could go on to the end of the file. So `nextComment` keeps the lines that it passes, and puts them back in `pendingLines` when it finds no end.
 "
 Class {
 	#name : 'ChPgnScanner',
@@ -16,7 +18,8 @@ Class {
 		'line',
 		'lineNumber',
 		'index',
-		'isAfterBlankLine'
+		'isAfterBlankLine',
+		'pendingLines'
 	],
 	#category : 'Chess-Core-Notations',
 	#package : 'Chess-Core',
@@ -50,10 +53,32 @@ ChPgnScanner >> isAfterBlankLine [
 	^ isAfterBlankLine
 ]
 
-{ #category : 'private' }
-ChPgnScanner >> isAtFirstTag [
+{ #category : 'testing' }
+ChPgnScanner >> isAtGameStart [
+	"Answer whether another game starts here: with a tag, or with its first move after a blank line."
 
-	^ isAfterBlankLine and: [ line beginsWith: '[' ]
+	^ self isAtTag or: [
+			  isAfterBlankLine and: [
+					  self isAtLineStart and: [
+							  | text |
+							  text := line trimLeft.
+							  (text beginsWith: '1.') and: [ (text beginsWith: '1..') not ] ] ] ]
+]
+
+{ #category : 'private' }
+ChPgnScanner >> isAtLineStart [
+
+	^ line isNotNil and: [ (line first: index - 1) isAllSeparators ]
+]
+
+{ #category : 'testing' }
+ChPgnScanner >> isAtTag [
+	"Answer whether a tag starts the line. Programs write commands such as [%clk 0:01:00], which are no tags."
+
+	^ self isAtLineStart and: [
+			  | text |
+			  text := line trimLeft.
+			  (text beginsWith: '[') and: [ (text beginsWith: '[%') not ] ]
 ]
 
 { #category : 'accessing' }
@@ -64,18 +89,21 @@ ChPgnScanner >> lineNumber [
 
 { #category : 'scanning' }
 ChPgnScanner >> nextComment [
-	"Answer the text up to the next closing brace, which can be on another line, and pass the brace. Answer nil when there is none."
+	"Answer the text up to the next closing brace, which can be on another line, and pass the brace. Answer nil and stay here when the comment has no end: the file has no such brace, or another comment starts first, after the tags of another game."
 
-	^ String streamContents: [ :contents |
-		  | end |
-		  [ (end := line indexOf: $} startingAt: index) = 0 ] whileTrue: [
-			  contents
-				  << self restOfLine;
-				  lf.
-			  self nextLine.
-			  line ifNil: [ ^ nil ] ].
-		  contents << (line copyFrom: index to: end - 1).
-		  index := end + 1 ]
+	| first number start isAfterBlank passed |
+	first := line.
+	number := lineNumber.
+	start := index.
+	isAfterBlank := isAfterBlankLine.
+	passed := OrderedCollection new.
+	^ self textOfCommentPassing: passed ifUnclosed: [
+			  pendingLines addAllFirst: passed.
+			  line := first.
+			  lineNumber := number.
+			  index := start.
+			  isAfterBlankLine := isAfterBlank.
+			  nil ]
 ]
 
 { #category : 'scanning' }
@@ -88,7 +116,7 @@ ChPgnScanner >> nextDigits [
 ChPgnScanner >> nextLine [
 
 	isAfterBlankLine := line isNotNil and: [ line isAllSeparators ].
-	line := stream nextLine.
+	line := pendingLines ifEmpty: [ stream nextLine ] ifNotEmpty: [ pendingLines removeFirst ].
 	lineNumber := lineNumber + 1.
 	index := self hasByteOrderMark
 		         ifTrue: [ 2 ]
@@ -127,10 +155,15 @@ ChPgnScanner >> nextTagName [
 
 { #category : 'private' }
 ChPgnScanner >> nextTextLine [
+	"Pass the lines of other programs. A blank line before them still counts."
 
+	| isAfterBlank |
+	isAfterBlank := false.
 	[
-	self nextLine.
-	line isNotNil and: [ line beginsWith: '%' ] ] whileTrue
+		self nextLine.
+		isAfterBlank := isAfterBlank or: [ isAfterBlankLine ].
+		line isNotNil and: [ line beginsWith: '%' ] ] whileTrue.
+	isAfterBlankLine := isAfterBlank
 ]
 
 { #category : 'private' }
@@ -149,6 +182,13 @@ ChPgnScanner >> nextWord [
 	^ self nextUntil: [ :character | character isSeparator or: [ '.()[]{}<>;$!?"' includes: character ] ]
 ]
 
+{ #category : 'private' }
+ChPgnScanner >> opensComment [
+	"Answer whether the line has an opening brace before any closing one."
+
+	^ (line detect: [ :character | '{}' includes: character ] ifNone: [ nil ]) = ${
+]
+
 { #category : 'scanning' }
 ChPgnScanner >> peek [
 	"Go to the next character that is not blank, and answer it without passing it. Answer nil at the end."
@@ -161,6 +201,15 @@ ChPgnScanner >> peek [
 			index := index + 1 ].
 		self nextTextLine ].
 	^ nil
+]
+
+{ #category : 'scanning' }
+ChPgnScanner >> peekAfterBlankLine [
+	"Go to the next character that is not blank. Answer whether a blank line or the end of the file comes before it."
+
+	| start |
+	start := lineNumber.
+	^ self peek isNil or: [ lineNumber > start and: [ isAfterBlankLine ] ]
 ]
 
 { #category : 'scanning' }
@@ -189,6 +238,7 @@ ChPgnScanner >> restOfLine [
 ChPgnScanner >> setStream: aStream [
 
 	stream := aStream.
+	pendingLines := OrderedCollection new.
 	line := ''.
 	lineNumber := 0.
 	index := 1.
@@ -203,8 +253,39 @@ ChPgnScanner >> skip [
 ]
 
 { #category : 'scanning' }
-ChPgnScanner >> skipToNextGame [
-	"Go to the next line that starts a tag after a blank line. I can be at its start already."
+ChPgnScanner >> skipTagLines [
+	"Pass the lines of tags, up to those that come after a blank line."
 
-	[ line isNil or: [ index = 1 and: [ self isAtFirstTag ] ] ] whileFalse: [ self nextTextLine ]
+	[ line isNotNil and: [ (line trimLeft beginsWith: '[') and: [ (isAfterBlankLine and: [ self isAtTag ]) not ] ] ] whileTrue: [
+		self nextTextLine ]
+]
+
+{ #category : 'scanning' }
+ChPgnScanner >> skipUnclosedComment [
+	"What follows is text without an end, so only the start of another game means something."
+
+	[
+		self nextTextLine.
+		line isNil or: [ self isAtGameStart ] ] whileFalse
+]
+
+{ #category : 'private' }
+ChPgnScanner >> textOfCommentPassing: passed ifUnclosed: aBlock [
+	"Add to the collection each line that I go to."
+
+	| contents end hasTag |
+	contents := WriteStream on: String new.
+	hasTag := false.
+	[ (end := line indexOf: $} startingAt: index) = 0 ] whileTrue: [
+			contents
+				<< self restOfLine;
+				lf.
+			self nextLine.
+			line ifNil: [ ^ aBlock value ].
+			passed add: line.
+			hasTag := hasTag or: [ self isAtTag ].
+			(hasTag and: [ self opensComment ]) ifTrue: [ ^ aBlock value ] ].
+	contents << (line copyFrom: index to: end - 1).
+	index := end + 1.
+	^ contents contents
 ]

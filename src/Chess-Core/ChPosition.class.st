@@ -128,7 +128,7 @@ ChPosition class >> chess960BackRank: anInteger [
 
 { #category : 'instance creation' }
 ChPosition class >> fromFen: aString [
-	"Answer the position that the FEN describes. Signal ChSyntaxError when it is wrong."
+	"Answer the position that the FEN describes. Signal ChNotationError when it is wrong."
 
 	^ ChFenParser parse: aString
 ]
