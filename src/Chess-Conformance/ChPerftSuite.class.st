@@ -65,13 +65,8 @@ ChPerftSuite >> maximum: anInteger [
 ChPerftSuite >> report [
 
 	^ String streamContents: [ :stream |
-			  stream
-				  << counts asString;
-				  << ' counts compared, ';
-				  << nodes asString;
-				  << ' positions counted, ';
-				  << failures size asString;
-				  << ' differences'.
+			  stream << counts asString << ' counts compared, ' << nodes asString << ' positions counted, ' << failures size asString
+			  << ' differences'.
 			  failures do: [ :failure |
 					  stream
 						  lf;

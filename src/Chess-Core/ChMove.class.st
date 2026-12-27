@@ -138,8 +138,6 @@ ChMove >> uci [
 
 	self isNull ifTrue: [ ^ '0000' ].
 	^ String streamContents: [ :stream |
-			  stream
-				  << (ChSquares nameOf: from);
-				  << (ChSquares nameOf: to).
+			  stream << (ChSquares nameOf: from) << (ChSquares nameOf: to).
 			  self isPromotion ifTrue: [ stream << ('pnbrqk' at: promotion) ] ]
 ]

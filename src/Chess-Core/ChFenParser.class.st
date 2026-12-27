@@ -5,7 +5,7 @@ I read a position from its FEN. Use me through the position:
 
 I take the letters `KQkq` and those of Chess960, which name the file of the rook (`HAha`). The two counters may be missing, as in EPD: they are then 0 and 1.
 
-An error is a `ChSyntaxError`, and its column is the place in the text. When the text is well written but the position is not possible, the column is the one of the piece at fault.
+An error is a `ChNotationError`, and its column is the place in the text. When the text is well written but the position is not possible, the column is the one of the piece at fault.
 
 Internal representation: `fields` holds the parts of the text and `starts` the column of each. `squareColumns` holds the column of each piece on the board.
 "
@@ -53,7 +53,7 @@ ChFenParser >> columnOf: square [
 { #category : 'private' }
 ChFenParser >> fail: aString column: anInteger [
 
-	^ ChSyntaxError new signal: aString column: anInteger
+	^ ChNotationError new signal: aString column: anInteger
 ]
 
 { #category : 'private' }

@@ -243,6 +243,14 @@ ChPosition >> castlingRooks [
 	^ castlingRooks
 ]
 
+{ #category : 'private' }
+ChPosition >> checkLegal: aMove [
+
+	(aMove isNull
+		 ifTrue: [ self isCheck not ]
+		 ifFalse: [ self isLegal: aMove ]) ifFalse: [ ChIllegalMove new signalMove: aMove position: self ]
+]
+
 { #category : 'accessing' }
 ChPosition >> enPassantSquare [
 
@@ -438,6 +446,15 @@ ChPosition >> isWhiteToMove [
 	^ isWhiteToMove
 ]
 
+{ #category : 'moves' }
+ChPosition >> kingTargetOf: aMove [
+	"Answer the square on which the king ends after castling."
+
+	^ aMove from - (ChSquares fileOf: aMove from) + (aMove to > aMove from
+		   ifTrue: [ 7 ]
+		   ifFalse: [ 3 ])
+]
+
 { #category : 'accessing' }
 ChPosition >> lastMove [
 
@@ -471,6 +488,20 @@ ChPosition >> loseCastlingWith: square [
 	| index |
 	index := castlingRooks indexOf: square.
 	index = 0 ifFalse: [ castlingRooks := castlingRooks copy at: index put: 0; yourself ]
+]
+
+{ #category : 'notations' }
+ChPosition >> moveFromSan: aString [
+	"Answer the legal move that the text means, such as 'Nf3'. Signal ChNotationError when there is none."
+
+	^ (ChMoveParser on: aString in: self) parseSan
+]
+
+{ #category : 'notations' }
+ChPosition >> moveFromUci: aString [
+	"Answer the legal move that the text means, such as 'g1f3'. Signal ChNotationError when there is none."
+
+	^ (ChMoveParser on: aString in: self) parseUci
 ]
 
 { #category : 'private - playing' }
@@ -528,14 +559,14 @@ ChPosition >> moves [
 ChPosition >> outcome [
 	"Answer how the game ended, or an outcome that is not over. A draw that a player must claim does not end the game: see `outcomeIfClaimed`."
 
-	self legalMoves isEmpty ifTrue: [
-		^ self isCheck
-			  ifTrue: [
-				  ChOutcome checkmateBy: (isWhiteToMove
-						   ifTrue: [ #black ]
-						   ifFalse: [ #white ]) ]
-			  ifFalse: [ ChOutcome drawBy: #stalemate ] ].
+	| hasMove |
+	hasMove := self legalMoves isNotEmpty.
+	(hasMove not and: [ self isCheck ]) ifTrue: [
+		^ ChOutcome checkmateBy: (isWhiteToMove
+				   ifTrue: [ #black ]
+				   ifFalse: [ #white ]) ].
 	self hasInsufficientMaterial ifTrue: [ ^ ChOutcome drawBy: #insufficientMaterial ].
+	hasMove ifFalse: [ ^ ChOutcome drawBy: #stalemate ].
 	halfmoveClock >= 150 ifTrue: [ ^ ChOutcome drawBy: #seventyFiveMoves ].
 	self repetitions >= 5 ifTrue: [ ^ ChOutcome drawBy: #fivefoldRepetition ].
 	^ ChOutcome ongoing
@@ -582,15 +613,58 @@ ChPosition >> piecesDo: aBlock [
 
 { #category : 'moves' }
 ChPosition >> play: aMove [
-	"Answer the position after the move. Signal ChIllegalMove when it is not legal."
+	"Answer the position after the move. Signal ChIllegalMove when it is not legal. The null move passes the turn, unless the king is in check."
 
-	(self isLegal: aMove) ifFalse: [ ^ ChIllegalMove new signalMove: aMove position: self ].
+	self checkLegal: aMove.
 	^ self playUnchecked: aMove
+]
+
+{ #category : 'private' }
+ChPosition >> playAll: aString with: aBlock [
+
+	| stream position start text |
+	stream := aString readStream.
+	position := self.
+	[
+	stream skipSeparators.
+	stream atEnd ] whileFalse: [
+		start := stream position.
+		text := stream upToAnyOf: Character separators.
+		position := [ aBlock value: position value: text ]
+			            on: ChNotationError
+			            do: [ :error | ChNotationError new signal: error problem column: start + error column ] ].
+	^ position
+]
+
+{ #category : 'notations' }
+ChPosition >> playAllSan: aString [
+	"Answer the position after several moves, separated by spaces. The column of an error is its place in the whole text."
+
+	^ self playAll: aString with: [ :position :text | position playSan: text ]
+]
+
+{ #category : 'notations' }
+ChPosition >> playAllUci: aString [
+	"Answer the position after several moves, separated by spaces. The column of an error is its place in the whole text."
+
+	^ self playAll: aString with: [ :position :text | position playUci: text ]
+]
+
+{ #category : 'notations' }
+ChPosition >> playSan: aString [
+
+	^ self playUnchecked: (self moveFromSan: aString)
+]
+
+{ #category : 'notations' }
+ChPosition >> playUci: aString [
+
+	^ self playUnchecked: (self moveFromUci: aString)
 ]
 
 { #category : 'moves' }
 ChPosition >> playUnchecked: aMove [
-	"Answer the position after a move that is known to be legal, or after the null move."
+	"Answer the position after a move that is known to be legal."
 
 	^ self shallowCopy advance: aMove from: self
 ]
@@ -622,6 +696,14 @@ ChPosition >> repetitions [
 	^ count
 ]
 
+{ #category : 'notations' }
+ChPosition >> sanOf: aMove [
+	"Answer the move as people write it, such as 'Nf3'. Signal ChIllegalMove when it is not legal."
+
+	self checkLegal: aMove.
+	^ ChSanWriter sanOf: aMove in: self
+]
+
 { #category : 'initialization' }
 ChPosition >> setBoard: aByteArray isWhiteToMove: aBoolean castlingRooks: rookSquares enPassantSquare: square halfmoveClock: clock fullmoveNumber: number [
 
@@ -649,6 +731,15 @@ ChPosition >> sideToMove [
 	^ isWhiteToMove
 		  ifTrue: [ #white ]
 		  ifFalse: [ #black ]
+]
+
+{ #category : 'notations' }
+ChPosition >> uciOf: aMove [
+	"Answer the move as engines write it, such as 'g1f3'. Castling is 'e1g1' in standard chess, and 'e1h1' in Chess960."
+
+	^ (isChess960 not and: [ self isCastling: aMove ])
+		  ifTrue: [ (ChMove fromSquare: aMove from toSquare: (self kingTargetOf: aMove)) uci ]
+		  ifFalse: [ aMove uci ]
 ]
 
 { #category : 'accessing' }

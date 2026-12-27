@@ -11,7 +11,7 @@ ChFenTest >> assertFailure: aFen column: column problem: aString [
 	[
 		self position: aFen.
 		self fail: 'No error for ' , aFen ]
-		on: ChSyntaxError
+		on: ChNotationError
 		do: [ :error |
 				self assert: error problem equals: aString.
 				self assert: error column equals: column.
@@ -112,7 +112,7 @@ ChFenTest >> testMessageOfAnError [
 
 	self
 		should: [ self position: '8/8/8/8/8/8/8/K6x w - - 0 1' ]
-		raise: ChSyntaxError
+		raise: ChNotationError
 		whoseDescriptionIncludes: 'column 17: ''x'' is not a piece'
 		description: 'The message gives the place'
 ]

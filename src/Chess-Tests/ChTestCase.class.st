@@ -17,6 +17,12 @@ ChTestCase class >> isAbstract [
 ]
 
 { #category : 'helpers' }
+ChTestCase >> lines: aCollection [
+
+	^ String lf join: aCollection
+]
+
+{ #category : 'helpers' }
 ChTestCase >> play: aString from: aPosition [
 	"Castling is written as the king going to its rook."
 

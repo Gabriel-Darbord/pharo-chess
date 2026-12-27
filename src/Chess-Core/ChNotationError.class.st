@@ -1,12 +1,14 @@
 "
-I say what is wrong in a text of chess, and where. `line` and `column` count from 1. `line` is nil for a text that has only one line, such as a FEN or a move.
+I say what is wrong in a text of chess, and where: a FEN, a move or a PGN file. `line` and `column` count from 1. `line` is nil for a text that has only one line, such as a FEN or a move.
 
 	[ ChPosition fromFen: '8/8/8/8/8/8/8/K6x w - - 0 1' ]
-		on: ChSyntaxError
+		on: ChNotationError
 		do: [ :error | error messageText ] ""'column 17: ''x'' is not a piece'""
+
+A move that is well written but not legal is my case too, because the text is wrong for its position.
 "
 Class {
-	#name : 'ChSyntaxError',
+	#name : 'ChNotationError',
 	#superclass : 'ChError',
 	#instVars : [
 		'line',
@@ -19,33 +21,33 @@ Class {
 }
 
 { #category : 'accessing' }
-ChSyntaxError >> column [
+ChNotationError >> column [
 
 	^ column
 ]
 
 { #category : 'accessing' }
-ChSyntaxError >> line [
+ChNotationError >> line [
 	"Answer the number of the line, or nil when the text has only one."
 
 	^ line
 ]
 
 { #category : 'accessing' }
-ChSyntaxError >> problem [
+ChNotationError >> problem [
 	"Answer what is wrong, without the place."
 
 	^ problem
 ]
 
 { #category : 'signaling' }
-ChSyntaxError >> signal: aString column: anInteger [
+ChNotationError >> signal: aString column: anInteger [
 
 	^ self signal: aString line: nil column: anInteger
 ]
 
 { #category : 'signaling' }
-ChSyntaxError >> signal: aString line: aLineNumber column: anInteger [
+ChNotationError >> signal: aString line: aLineNumber column: anInteger [
 
 	problem := aString.
 	line := aLineNumber.

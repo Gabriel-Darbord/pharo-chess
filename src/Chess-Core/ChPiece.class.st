@@ -150,7 +150,9 @@ ChPiece >> letter [
 { #category : 'accessing' }
 ChPiece >> name [
 
-	^ self color , ' ' , self kind
+	^ ' ' join: {
+			  self color.
+			  self kind }
 ]
 
 { #category : 'printing' }
