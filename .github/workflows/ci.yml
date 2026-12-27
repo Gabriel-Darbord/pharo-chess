@@ -24,22 +24,33 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        smalltalk: [ Pharo64-13, Pharo64-14 ]
-    name: ${{ matrix.smalltalk }}
+        smalltalk: [ Pharo64-13, Pharo64-14, Pharo64-15 ]
+        attempt: [ 1, 2, 3, 4 ]
+    name: ${{ matrix.smalltalk }} (${{ matrix.attempt }})
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: hpi-swa/setup-smalltalkCI@c0a3a3b942ac515b6c3846ca2f65802d353757ef # 1.6.3
         with:
           smalltalk-image: ${{ matrix.smalltalk }}
       # The tests of the client for engines play against a real one.
-      - run: sudo apt-get update && sudo apt-get install --yes stockfish
+      - run: sudo apt-get update && sudo apt-get install --yes stockfish gdb
       # Metacello loads the dependencies from GitHub, under its rate limit.
-      - run: smalltalkci -s ${{ matrix.smalltalk }}
+      - run: |
+          (
+            sleep 150
+            for pid in $(pgrep -x pharo); do
+              echo "== $pid still runs"
+              ps -eo pid,ppid,stat,etimes,wchan:20,args | grep -v ']$' | tail -25 | cut -c1-160
+              sudo timeout 60 gdb -p "$pid" -batch -ex 'thread apply all bt 30' 2>&1 | grep -E '^(#|Thread)'
+              kill -USR1 "$pid"; sleep 5; kill -KILL "$pid"
+            done
+          ) &
+          smalltalkci --debug -s ${{ matrix.smalltalk }}
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CHESS_ENGINE: /usr/games/stockfish
-        timeout-minutes: 15
+        timeout-minutes: 6
       - name: Check that no engine is left
         run: "! pgrep -l stockfish"
 
