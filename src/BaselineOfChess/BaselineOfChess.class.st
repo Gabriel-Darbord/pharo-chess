@@ -1,20 +1,17 @@
 "
-# Unsafe Installation Script (04/25)
-```st
-[ Metacello new
-  repository: 'github://Gabriel-Darbord/pharo-chess:main/src';
-  baseline: 'Chess';
-  onConflictUseLoaded;
-  onWarning: #resume;
-  load ]
-on: KeyNotFound
-do: [ :e | ""skip missing Bloc and Toplo packages""
-	| ctx |
-	ctx := e signalerContext.
-	[ ctx := ctx sender.
-	  ctx method selector = #loadPackageDirective: ] whileFalse.
-	ctx resume ]
-```
+I say what to load for chess.
+
+	Metacello new
+		baseline: 'Chess';
+		repository: 'github://Gabriel-Darbord/pharo-chess:main/src';
+		load
+
+My groups are:
+
+- `Core`: the rules and the notations. It needs nothing but Pharo, and it is what `default` loads.
+- `Conformance`: the comparison with published counts and with python-chess.
+- `Tests`: the tests of `Core`.
+- `all`: every group.
 "
 Class {
 	#name : 'BaselineOfChess',
@@ -29,16 +26,13 @@ BaselineOfChess >> baseline: spec [
 	<baseline>
 	spec for: #common do: [
 		spec
-			baseline: 'MygChess'
-			with: [ spec repository: 'github://UnivLille-Meta/Chess:main' ];
-			baseline: 'OSSubprocess' with: [
-				spec repository:
-						'github://pharo-contributions/OSSubprocess:master/repository' ].
-
+			package: 'Chess-Core';
+			package: 'Chess-Conformance' with: [ spec requires: 'Chess-Core' ];
+			package: 'Chess-Tests' with: [ spec requires: #( 'Chess-Core' 'Chess-Conformance' ) ].
 		spec
-			package: 'Chess-Core'
-			with: [ spec requires: #( 'Chess-Notations' 'Chess-UCI' ) ];
-			package: 'Chess-Notations';
-			package: 'Chess-Animated' with: 'Chess-Notations';
-			package: 'Chess-UCI' with: 'OSSubprocess' ]
+			group: 'default' with: #( 'Core' );
+			group: 'Core' with: #( 'Chess-Core' );
+			group: 'Conformance' with: #( 'Chess-Conformance' );
+			group: 'Tests' with: #( 'Chess-Tests' );
+			group: 'all' with: #( 'Core' 'Conformance' 'Tests' ) ]
 ]
