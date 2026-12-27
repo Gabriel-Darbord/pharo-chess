@@ -9,8 +9,10 @@ I say what to load for chess.
 My groups are:
 
 - `Core`: the rules and the notations. It needs nothing but Pharo, and it is what `default` loads.
+- `Engine`: the client for UCI engines. It loads OSSubprocess, which runs programs on macOS and Linux.
 - `Conformance`: the comparison with published counts and with python-chess.
-- `Tests`: the tests of `Core`.
+- `Tests`: the tests of `Core` and `Conformance`.
+- `EngineTests`: the tests of `Engine`.
 - `all`: every group.
 "
 Class {
@@ -25,14 +27,31 @@ BaselineOfChess >> baseline: spec [
 
 	<baseline>
 	spec for: #common do: [
+		self osSubprocess: spec.
 		spec
 			package: 'Chess-Core';
+			package: 'Chess-Engine' with: [ spec requires: #( 'Chess-Core' 'OSSubprocess' ) ];
 			package: 'Chess-Conformance' with: [ spec requires: 'Chess-Core' ];
-			package: 'Chess-Tests' with: [ spec requires: #( 'Chess-Core' 'Chess-Conformance' ) ].
+			package: 'Chess-Tests' with: [ spec requires: #( 'Chess-Core' 'Chess-Conformance' ) ];
+			package: 'Chess-Engine-Tests' with: [ spec requires: 'Chess-Engine' ].
 		spec
 			group: 'default' with: #( 'Core' );
 			group: 'Core' with: #( 'Chess-Core' );
+			group: 'Engine' with: #( 'Chess-Engine' );
 			group: 'Conformance' with: #( 'Chess-Conformance' );
 			group: 'Tests' with: #( 'Chess-Tests' );
-			group: 'all' with: #( 'Core' 'Conformance' 'Tests' ) ]
+			group: 'EngineTests' with: #( 'Chess-Engine-Tests' );
+			group: 'all' with: #( 'Core' 'Engine' 'Conformance' 'Tests' 'EngineTests' ) ]
+]
+
+{ #category : 'external projects' }
+BaselineOfChess >> osSubprocess: spec [
+	"The last release, v2.0.1, does not run a program on Pharo 14. This commit does."
+
+	spec
+		baseline: 'OSSubprocess'
+		with: [
+			spec
+				repository: 'github://pharo-contributions/OSSubprocess:f5f72f8b69a23da47bdd49f884073c75f92c698c/repository';
+				loads: #( 'Core' ) ]
 ]
