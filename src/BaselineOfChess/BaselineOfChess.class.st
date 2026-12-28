@@ -10,9 +10,11 @@ My groups are:
 
 - `Core`: the rules and the notations. It needs nothing but Pharo, and it is what `default` loads.
 - `Engine`: the client for UCI engines. It loads OSSubprocess, which runs programs on macOS and Linux.
-- `Conformance`: the comparison with published counts and with python-chess.
+- `Opponent`: an opponent that plays in Pharo alone, at several levels.
+- `Conformance`: the comparison with published counts and with python-chess, and matches between two players.
 - `Tests`: the tests of `Core` and `Conformance`.
 - `EngineTests`: the tests of `Engine`.
+- `OpponentTests`: the tests of `Opponent`.
 - `all`: every group.
 "
 Class {
@@ -31,17 +33,21 @@ BaselineOfChess >> baseline: spec [
 		spec
 			package: 'Chess-Core';
 			package: 'Chess-Engine' with: [ spec requires: #( 'Chess-Core' 'OSSubprocess' ) ];
+			package: 'Chess-Opponent' with: [ spec requires: 'Chess-Core' ];
 			package: 'Chess-Conformance' with: [ spec requires: 'Chess-Core' ];
 			package: 'Chess-Tests' with: [ spec requires: #( 'Chess-Core' 'Chess-Conformance' ) ];
-			package: 'Chess-Engine-Tests' with: [ spec requires: 'Chess-Engine' ].
+			package: 'Chess-Engine-Tests' with: [ spec requires: 'Chess-Engine' ];
+			package: 'Chess-Opponent-Tests' with: [ spec requires: #( 'Chess-Opponent' 'Chess-Conformance' ) ].
 		spec
 			group: 'default' with: #( 'Core' );
 			group: 'Core' with: #( 'Chess-Core' );
 			group: 'Engine' with: #( 'Chess-Engine' );
+			group: 'Opponent' with: #( 'Chess-Opponent' );
 			group: 'Conformance' with: #( 'Chess-Conformance' );
 			group: 'Tests' with: #( 'Chess-Tests' );
 			group: 'EngineTests' with: #( 'Chess-Engine-Tests' );
-			group: 'all' with: #( 'Core' 'Engine' 'Conformance' 'Tests' 'EngineTests' ) ]
+			group: 'OpponentTests' with: #( 'Chess-Opponent-Tests' );
+			group: 'all' with: #( 'Core' 'Engine' 'Opponent' 'Conformance' 'Tests' 'EngineTests' 'OpponentTests' ) ]
 ]
 
 { #category : 'external projects' }

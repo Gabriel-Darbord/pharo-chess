@@ -96,6 +96,21 @@ ChMoveGenerator >> addCheckFrom: square [
 ]
 
 { #category : 'private - moves' }
+ChMoveGenerator >> addKingCaptures [
+
+	| without |
+	without := nil.
+	(ChSquares kingTargetsFrom: kingSquare) do: [ :to |
+			| piece |
+			piece := board at: to.
+			(piece > 0 and: [ (piece bitAnd: Black) = enemy ]) ifTrue: [
+					without ifNil: [
+							without := board copy.
+							without at: kingSquare put: 0 ].
+					(self isAttacked: to on: without) ifFalse: [ moves addLast: (ChMove fromSquare: kingSquare toSquare: to) ] ] ]
+]
+
+{ #category : 'private - moves' }
 ChMoveGenerator >> addKingMoves [
 
 	| targets without |
@@ -226,6 +241,18 @@ ChMoveGenerator >> addSlidesFrom: from directions: first to: last axis: axis [
 		(axis = 0 or: [ direction + 1 // 2 = axis ]) ifTrue: [ self addSlidesFrom: from along: (rays at: direction) ] ]
 ]
 
+{ #category : 'accessing' }
+ChMoveGenerator >> captures [
+	"Answer the legal moves that take a piece. This is faster than to choose them among all the moves."
+
+	moves := OrderedCollection new: 16.
+	self findChecksAndPins.
+	self keepCaptures.
+	checkCount < 2 ifTrue: [ self addPieceMoves ].
+	self addKingCaptures.
+	^ moves
+]
+
 { #category : 'private - moves' }
 ChMoveGenerator >> diagonalFrom: from to: to [
 	"Answer 3 for the diagonal that goes up to the right, else 4, as in `pinAxes`."
@@ -331,6 +358,19 @@ ChMoveGenerator >> isSlider: piece along: direction [
 		  kind = (direction <= 4
 			   ifTrue: [ Rook ]
 			   ifFalse: [ Bishop ]) ]
+]
+
+{ #category : 'private - checks' }
+ChMoveGenerator >> keepCaptures [
+	"Take a square without an enemy for a square that does not stop the check, so that no piece goes there. En passant does not look at `evasions`."
+
+	| targets |
+	targets := ByteArray new: 64.
+	1 to: 64 do: [ :square |
+			| piece |
+			piece := board at: square.
+			(piece > 0 and: [ (piece bitAnd: Black) = enemy and: [ self stopsCheck: square ] ]) ifTrue: [ targets at: square put: 1 ] ].
+	evasions := targets
 ]
 
 { #category : 'private - checks' }

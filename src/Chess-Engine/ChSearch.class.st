@@ -16,19 +16,13 @@ The blocks run in a process of their own, with the priority of user code.
 "
 Class {
 	#name : 'ChSearch',
-	#superclass : 'Object',
+	#superclass : 'ChMoveSearch',
 	#instVars : [
 		'engine',
-		'position',
 		'limit',
 		'lineCount',
 		'lines',
-		'bestMove',
-		'errorText',
-		'isOver',
-		'over',
 		'changedBlock',
-		'overBlock',
 		'isChangePending'
 	],
 	#category : 'Chess-Engine',
@@ -54,40 +48,10 @@ ChSearch >> addLine: aLine [
 	self noteChange
 ]
 
-{ #category : 'accessing' }
-ChSearch >> bestMove [
-	"Wait for the end and answer the move that the engine would play. Answer nil when there is no legal move, or when the search was stopped before it began."
-
-	self wait.
-	^ bestMove
-]
-
 { #category : 'private' }
-ChSearch >> end [
+ChSearch >> errorClass [
 
-	isOver := true.
-	over signal.
-	self noteOver
-]
-
-{ #category : 'private - engine' }
-ChSearch >> endWithError: aString [
-
-	errorText := aString.
-	self end
-]
-
-{ #category : 'private - engine' }
-ChSearch >> endWithMove: aMove [
-
-	bestMove := aMove.
-	self end
-]
-
-{ #category : 'private' }
-ChSearch >> fork: aBlock [
-
-	aBlock forkAt: Processor userSchedulingPriority named: 'Chess search listener'
+	^ ChEngineError
 ]
 
 { #category : 'initialization' }
@@ -95,15 +59,7 @@ ChSearch >> initialize [
 
 	super initialize.
 	lines := #(  ).
-	isOver := false.
-	isChangePending := false.
-	over := Semaphore new
-]
-
-{ #category : 'testing' }
-ChSearch >> isOver [
-
-	^ isOver
+	isChangePending := false
 ]
 
 { #category : 'accessing' }
@@ -136,28 +92,6 @@ ChSearch >> noteChange [
 		changedBlock value: self ]
 ]
 
-{ #category : 'private' }
-ChSearch >> noteOver [
-	"The block can be given at the moment of the end. Take it away first, so it runs once."
-
-	| block |
-	block := overBlock.
-	overBlock := nil.
-	block ifNotNil: [ self fork: [ block value: self ] ]
-]
-
-{ #category : 'accessing' }
-ChSearch >> position [
-
-	^ position
-]
-
-{ #category : 'printing' }
-ChSearch >> printOn: aStream [
-
-	aStream << 'a ChSearch (' << position fen << ')'
-]
-
 { #category : 'initialization' }
 ChSearch >> setEngine: anEngine position: aPosition limit: aLimit lineCount: anInteger [
 
@@ -175,27 +109,9 @@ ChSearch >> stop [
 ]
 
 { #category : 'running' }
-ChSearch >> wait [
-	"Make the active process wait for the end. Signal ChEngineError when the engine failed."
-
-	over
-		wait;
-		signal.
-	errorText ifNotNil: [ ChEngineError signal: errorText ]
-]
-
-{ #category : 'running' }
 ChSearch >> whenChanged: aBlock [
 	"Evaluate the block with me when the engine finds more. When this happens faster than the block runs, the block sees only the last state."
 
 	changedBlock := aBlock.
 	lines ifNotEmpty: [ self noteChange ]
-]
-
-{ #category : 'running' }
-ChSearch >> whenOver: aBlock [
-	"Evaluate the block with me at the end, or now when I am over. After a failure, `bestMove` signals the error in the block."
-
-	overBlock := aBlock.
-	isOver ifTrue: [ self noteOver ]
 ]

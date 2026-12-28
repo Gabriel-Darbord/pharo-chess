@@ -40,6 +40,22 @@ ChRulesTest >> testBoardMustBePossible [
 ]
 
 { #category : 'tests' }
+ChRulesTest >> testCaptures [
+	"The generator can answer the captures alone, which is faster. They must be those among all the moves."
+
+	#( 'r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1'
+	   'rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 0 3'
+	   'r2q1rk1/pP1p2pp/Q4n2/bbp1p3/Np6/1B3NBn/pPPP1PPP/R3K2R b KQ - 0 1'
+	   '8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1' ) do: [ :fen |
+			(ChPosition fromFen: fen) legalMoves do: [ :move |
+					| position |
+					position := (ChPosition fromFen: fen) play: move.
+					self
+						assertCollection: (ChMoveGenerator on: position) captures
+						hasSameElements: (position legalMoves select: [ :each | position isCapture: each ]) ] ]
+]
+
+{ #category : 'tests' }
 ChRulesTest >> testCastling [
 
 	| position |
