@@ -12,7 +12,10 @@ SmalltalkCISpec {
   #testing : {
     #packages : [
       'Chess-Tests',
-      'Chess-Engine-Tests'
+      'Chess-Engine-Tests',
+      'Chess-Opponent-Tests',
+      'Chess-Board-Tests',
+      'Chess-Window-Tests'
     ]
   }
 }

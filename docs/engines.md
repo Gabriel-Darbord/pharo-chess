@@ -8,6 +8,8 @@ engine is a program that you install yourself, for example with
 
 Engines run on macOS and Linux.
 
+To play against an engine with a board, see [the window](window.md).
+
 ## Play a move
 
 ```smalltalk
