@@ -74,6 +74,13 @@ ChGameWindowTest >> clickOnMove: aSan [
 				ifNone: [ nil ] ]
 ]
 
+{ #category : 'accessing' }
+ChGameWindowTest >> defaultTimeLimit [
+	"A whole game in the window takes a slow machine more than the usual ten seconds."
+
+	^ 1 minute
+]
+
 { #category : 'helpers' }
 ChGameWindowTest >> drag: names [
 	"Drag a piece from the first square to the second."

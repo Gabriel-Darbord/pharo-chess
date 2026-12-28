@@ -394,14 +394,18 @@ ChGameWindow >> openGame: aGame [
 
 { #category : 'updating' }
 ChGameWindow >> refresh [
-	"Show the session as it is now."
+	"Show the session as it is now. A long status does not fit beside the board, so its help shows it whole."
 
+	| text |
 	self updateBoard.
 	self updatePlayers.
 	self updateMoves.
 	self updateButtons.
 	self updateAnnotation.
-	status label: (note ifNil: [ session status ])
+	text := note ifNil: [ session status ].
+	status
+		label: text;
+		help: text
 ]
 
 { #category : 'layout' }

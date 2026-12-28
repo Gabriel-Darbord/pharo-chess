@@ -97,7 +97,7 @@ ChLevel class >> strong [
 		  nodes: 10000
 ]
 
-{ #category : 'accessing' }
+{ #category : 'initialization' }
 ChLevel >> beCareless [
 
 	isCareful := false

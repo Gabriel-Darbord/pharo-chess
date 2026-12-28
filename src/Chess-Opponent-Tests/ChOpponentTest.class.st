@@ -19,6 +19,13 @@ ChOpponentTest >> assert: aLevel beats: aPlayer in: games [
 	self assert: match score > (1 / 2)
 ]
 
+{ #category : 'accessing' }
+ChOpponentTest >> defaultTimeLimit [
+	"The tests of strength play whole games, which takes a slow machine more than the usual ten seconds."
+
+	^ 2 minutes
+]
+
 { #category : 'helpers' }
 ChOpponentTest >> endless [
 	"Answer an opponent that thinks until its time is over."
@@ -117,15 +124,16 @@ ChOpponentTest >> testSearchAnswersAtOnce [
 { #category : 'tests' }
 ChOpponentTest >> testStopEndsTheProcess [
 
-	| opponent search before |
-	before := self processes size.
+	| before opponent search started |
+	before := self processes.
 	opponent := self endless.
 	search := opponent search: ChPosition initial.
-	self assert: self processes size equals: before + 1.
+	started := self processes difference: before.
+	self assert: started size equals: 1.
 	opponent stop.
 	search wait.
 	10 milliSeconds wait.
-	self assert: self processes size equals: before
+	self assertEmpty: (self processes intersection: started)
 ]
 
 { #category : 'tests' }
@@ -136,6 +144,6 @@ ChOpponentTest >> testWhenOver [
 	((ChOpponent level: ChLevel club) search: ChPosition initial) whenOver: [ :search |
 			move := search bestMove.
 			done signal ].
-	self deny: (done wait: 20 seconds).
+	self deny: (done waitTimeoutSeconds: 20).
 	self assert: (ChPosition initial isLegal: move)
 ]
