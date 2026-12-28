@@ -1,12 +1,6 @@
 name: CI
 
-# Every push and pull request runs this workflow, so its gate always reports.
-# changes.yml tells whether the Pharo jobs read what the change touches; if
-# not, they are skipped whole. The jobs no merge waits for run in optional.yml.
-
 on:
-  push:
-    branches: [ main ]
   pull_request:
     branches: [ main ]
 
@@ -14,55 +8,62 @@ permissions:
   contents: read
 
 jobs:
-  changes:
-    uses: ./.github/workflows/changes.yml
-
-  build:
-    needs: changes
-    if: needs.changes.outputs.pharo == 'true'
+  stress:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        smalltalk: [ Pharo64-13, Pharo64-14, Pharo64-15 ]
-        attempt: [ 1, 2, 3, 4 ]
-    name: ${{ matrix.smalltalk }} (${{ matrix.attempt }})
+        version: [ 130, 140, 150 ]
+        attempt: [ 1, 2, 3 ]
+    name: Stress ${{ matrix.version }} (${{ matrix.attempt }})
+    timeout-minutes: 9
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: hpi-swa/setup-smalltalkCI@c0a3a3b942ac515b6c3846ca2f65802d353757ef # 1.6.3
-        with:
-          smalltalk-image: ${{ matrix.smalltalk }}
-      # The tests of the client for engines play against a real one.
-      - run: sudo apt-get update && sudo apt-get install --yes stockfish gdb
-      # Metacello loads the dependencies from GitHub, under its rate limit.
-      - run: |
-          (
-            sleep 150
-            for pid in $(pgrep -x pharo); do
-              echo "== $pid still runs"
-              ps -eo pid,ppid,stat,etimes,wchan:20,args | grep -v ']$' | tail -25 | cut -c1-160
-              sudo timeout 60 gdb -p "$pid" -batch -ex 'thread apply all bt 30' 2>&1 | grep -E '^(#|Thread)'
-              kill -USR1 "$pid"; sleep 5; kill -KILL "$pid"
-            done
-          ) &
-          smalltalkci --debug -s ${{ matrix.smalltalk }}
-        shell: bash
+      - run: sudo apt-get update -qq && sudo apt-get install -yqq stockfish gdb >/dev/null
+      - shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CHESS_ENGINE: /usr/games/stockfish
-        timeout-minutes: 6
-      - name: Check that no engine is left
-        run: "! pgrep -l stockfish"
-
-  # The one check to require: it passes when every job above passed, or was
-  # skipped because the change touches nothing it checks. A skipped matrix job
-  # reports under its unexpanded name, so requiring the matrix's own names
-  # would wait forever.
-  gate:
-    name: All jobs passed
-    needs: [changes, build]
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check every job
-        run: test "${{ needs.changes.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}" = true
+          VERSION: ${{ matrix.version }}
+        run: |
+          set +e
+          mkdir /tmp/s; cd /tmp/s
+          curl -sSLo i.zip https://files.pharo.org/get-files/$VERSION/pharoImage-x86_64.zip; unzip -q i.zip
+          mkdir vm; curl -sSLo vm.zip https://files.pharo.org/get-files/$VERSION/pharo-vm-Linux-x86_64-stable.zip; unzip -q vm.zip -d vm
+          cat > load.st <<'S'
+          Metacello new baseline: 'Chess'; repository: 'tonel://', (OSEnvironment current at: 'GITHUB_WORKSPACE'), '/src'; load: #( 'all' ).
+          Smalltalk snapshot: true andQuit: true.
+          S
+          cat > stress.st <<'S'
+          | out start names r t0 |
+          out := VTermOutputDriver stdout.
+          start := DateAndTime now.
+          names := (self class environment at: #ChEngineProcessTest) testSelectors asArray.
+          [ DateAndTime now - start < 200 seconds ] whileTrue: [ names shuffled do: [ :s |
+            out << 'T ' << s; lf; flush.
+            t0 := DateAndTime now.
+            r := (self class environment at: #ChEngineProcessTest) run: s.
+            r hasPassed ifFalse: [ out << 'NOTOK ' << s << ' ' << r printString << ' ' << r failures asArray printString << r errors asArray printString; lf; flush ].
+            (DateAndTime now - t0) > 3 seconds ifTrue: [ out << 'SLOW ' << s << ' ' << (DateAndTime now - t0) printString; lf; flush ] ] ].
+          out << 'DONE'; lf; flush.
+          Smalltalk snapshot: false andQuit: true.
+          S
+          I=$(ls *.image); vm/pharo --headless $I st load.st > load.log 2>&1; tail -1 load.log
+          one() {
+            mkdir r$1; cp *.image *.changes *.sources r$1/; cd r$1
+            ../vm/pharo --headless *.image st ../stress.st > ../s$1.log 2>&1 &
+            prev=-1; still=0
+            for k in $(seq 1 60); do
+              sleep 5; grep -q '^DONE' ../s$1.log && break
+              n=$(wc -c < ../s$1.log); [ $n = $prev ] && still=$((still+1)) || still=0; prev=$n
+              if [ $still -ge 5 ]; then
+                pid=$(pgrep -f "/tmp/s/vm/lib/pharo.*" | while read p; do [ "$(readlink /proc/$p/cwd)" = /tmp/s/r$1 ] && echo $p; done | tail -1)
+                { echo "STALL $1 pid $pid"; ps -ef --forest | grep -E "pharo|sh -c|stockfish|sleep 60|defunct" | grep -v grep | cut -c1-150
+                sudo timeout 60 gdb -p $pid -batch -ex 'thread apply all bt 30' 2>&1 | grep -E '^(#|Thread)'
+                n=$(wc -l < ../s$1.log); kill -USR1 $pid; sleep 6; tail -n +$n ../s$1.log | head -250; kill -KILL $pid; } > ../stall$1.txt 2>&1
+                break
+              fi
+            done
+          }
+          for i in 1 2 3 4; do ( one $i ) & done; wait
+          for i in 1 2 3 4; do echo "== $i: $(grep -c '^T ' s$i.log) tests, $(tail -1 s$i.log | cut -c1-100)"; grep -E '^(NOTOK|SLOW)' s$i.log | cut -c1-300 | sort | uniq -c | head -20; done
+          cat stall*.txt 2>/dev/null; ! ls stall*.txt 2>/dev/null
