@@ -98,7 +98,7 @@ ChGameWindow >> board [
 ChGameWindow >> chooseFile: aName type: aString toSave: aBlock [
 	"Answer the window of the dialog."
 
-	^ self keepDialog: ((StSaveFilePresenter newApplication: self application)
+	^ self keepDialog: ((self newFileDialog: StSaveFilePresenter)
 			   extensions: { aName asFileReference extension } named: aString;
 			   nameText: aName;
 			   okAction: aBlock;
@@ -109,7 +109,7 @@ ChGameWindow >> chooseFile: aName type: aString toSave: aBlock [
 ChGameWindow >> chooseFileToOpen [
 	"Answer the window of the dialog."
 
-	^ self keepDialog: ((StOpenFilePresenter newApplication: self application)
+	^ self keepDialog: ((self newFileDialog: StOpenFilePresenter)
 			   extensions: #( 'pgn' ) named: 'PGN games';
 			   okAction: [ :file | self openFile: file ];
 			   open)
@@ -358,6 +358,15 @@ ChGameWindow >> newButton: aString help: aHelp action: aBlock [
 		  label: aString;
 		  help: aHelp;
 		  action: aBlock;
+		  yourself
+]
+
+{ #category : 'private' }
+ChGameWindow >> newFileDialog: aClass [
+	"In Pharo 13, only `new` gives a dialog the model that it needs, and not `newApplication:`."
+
+	^ aClass new
+		  application: self application;
 		  yourself
 ]
 
