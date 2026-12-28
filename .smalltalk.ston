@@ -1,0 +1,18 @@
+SmalltalkCISpec {
+  #loading : [
+    SCIMetacelloLoadSpec {
+      #baseline : 'Chess',
+      #directory : 'src',
+      #load : [ 'all' ],
+      #ignoreImage : true,
+      #onConflict : #useIncoming,
+      #onUpgrade : #useIncoming
+    }
+  ],
+  #testing : {
+    #packages : [
+      'Chess-Tests',
+      'Chess-Engine-Tests'
+    ]
+  }
+}
