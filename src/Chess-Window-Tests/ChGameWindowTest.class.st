@@ -319,6 +319,25 @@ ChGameWindowTest >> testOpenFileWithManyGames [
 ]
 
 { #category : 'tests - files' }
+ChGameWindowTest >> testOpenFileWithOneBrokenGame [
+
+	| file |
+	file := folder / 'two.pgn'.
+	file writeStreamDo: [ :stream |
+			stream << '[White "A"]
+
+1. e4 e5 2. Ke3 *
+
+[White "B"]
+
+1. d4 d5 *
+' ].
+	window openFile: file.
+	self assertMoves: 'd4 d5'.
+	self assertStatus: 'Games left out for an error: 1'
+]
+
+{ #category : 'tests - files' }
 ChGameWindowTest >> testOpenOldFile [
 	"The name has a letter in Latin-1."
 

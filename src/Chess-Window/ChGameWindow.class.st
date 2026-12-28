@@ -369,7 +369,7 @@ ChGameWindow >> note: aString [
 
 { #category : 'actions' }
 ChGameWindow >> openFile: aFile [
-	"Show the game of a PGN file, or a list to choose from when it has many. A game with an error is left out."
+	"Show the game of a PGN file, or a list to choose from when it has many. A game with an error is left out, and the status says so."
 
 	| games errors |
 	games := OrderedCollection new.
@@ -381,7 +381,8 @@ ChGameWindow >> openFile: aFile [
 		^ self note: (errors ifEmpty: [ 'There is no game in ' , aFile basename ] ifNotEmpty: [ errors first messageText ]) ].
 	games size = 1
 		ifTrue: [ self openGame: games first ]
-		ifFalse: [ self chooseGameFrom: games ]
+		ifFalse: [ self chooseGameFrom: games ].
+	errors ifNotEmpty: [ self note: ('Games left out for an error: {1}' format: { errors size }) ]
 ]
 
 { #category : 'actions' }

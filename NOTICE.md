@@ -12,6 +12,7 @@ them under the BSD licence below.
 
 The SVG files were converted: every line and curve has absolute positions, and arcs
 and circles are curves. The shapes and the colours are the same.
+The pictures in `docs/images` show them too.
 
 | File on Wikimedia Commons | Version | SHA-1 |
 | --- | --- | --- |
