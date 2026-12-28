@@ -4,11 +4,13 @@ I am the window to play a game of chess, and to look at games:
 	ChGameWindow open.
 	ChGameWindow openGame: (ChGame fromPgn: '1. e4 e5 2. Nf3 Nc6 *')
 
-I show a `ChGameSession`, which holds the game and makes the computer play. The board is a `ChBoardElement`. Each button sends one message to the session, or opens a dialog, and the session tells me to `update`.
+I show a `ChGameSession`, which holds the game and makes the computer play. The board is a `ChBoardElement`. Each button sends one message to the session, or opens a dialog, and the session tells me to `refresh`.
 
 A click on a move of the list shows its position, and so do the arrow keys. A move on the board from there starts a new line of the game.
 
-When I close, the session stops the thinking and the programs.
+A GIF takes a few seconds to make, so `saveGif:` works in a process of its own.
+
+When I close, the session stops the thinking and the programs, and I stop that process.
 "
 Class {
 	#name : 'ChGameWindow',
@@ -30,7 +32,8 @@ Class {
 		'takeBackButton',
 		'claimDrawButton',
 		'resignButton',
-		'note'
+		'note',
+		'gifProcess'
 	],
 	#category : 'Chess-Window',
 	#package : 'Chess-Window'
@@ -91,6 +94,16 @@ ChGameWindow >> board [
 ]
 
 { #category : 'actions' }
+ChGameWindow >> chooseFile: aName type: aString toSave: aBlock [
+
+	(StSaveFilePresenter newApplication: self application)
+		extensions: { aName asFileReference extension } named: aString;
+		nameText: aName;
+		okAction: aBlock;
+		open
+]
+
+{ #category : 'actions' }
 ChGameWindow >> chooseFileToOpen [
 
 	(StOpenFilePresenter newApplication: self application)
@@ -102,11 +115,7 @@ ChGameWindow >> chooseFileToOpen [
 { #category : 'actions' }
 ChGameWindow >> chooseFileToSave [
 
-	(StSaveFilePresenter newApplication: self application)
-		extensions: #( 'pgn' ) named: 'PGN games';
-		nameText: 'game.pgn';
-		okAction: [ :file | self saveFile: file ];
-		open
+	self chooseFile: 'game.pgn' type: 'PGN games' toSave: [ :file | self saveFile: file ]
 ]
 
 { #category : 'actions' }
@@ -117,6 +126,12 @@ ChGameWindow >> chooseGameFrom: games [
 		  games: games;
 		  whenChosen: [ :game | self openGame: game ];
 		  openDialog
+]
+
+{ #category : 'actions' }
+ChGameWindow >> chooseGifToSave [
+
+	self chooseFile: 'game.gif' type: 'GIF pictures' toSave: [ :file | self saveGif: file ]
 ]
 
 { #category : 'actions' }
@@ -259,6 +274,11 @@ ChGameWindow >> initializeToolbar [
 				 help: 'Save the game in a PGN file'
 				 action: [ self chooseFileToSave ]);
 		add: (self
+				 newItem: 'Save GIF'
+				 icon: #smallScreenshot
+				 help: 'Save the game as an animated picture'
+				 action: [ self chooseGifToSave ]);
+		add: (self
 				 newItem: 'Copy FEN'
 				 icon: #smallCopy
 				 help: 'Copy the shown position as FEN'
@@ -278,7 +298,9 @@ ChGameWindow >> initializeWindow: aWindowPresenter [
 		title: 'Chess';
 		initialExtent: 940 @ 700;
 		whenOpenedDo: [ self bindKeysOf: aWindowPresenter ];
-		whenClosedDo: [ session close ]
+		whenClosedDo: [
+				self stopGif.
+				session close ]
 ]
 
 { #category : 'private' }
@@ -402,12 +424,33 @@ ChGameWindow >> rowOf: presenters [
 { #category : 'actions' }
 ChGameWindow >> saveFile: aFile [
 
+	| pgn |
+	pgn := session game pgn.
 	[
 		aFile ensureDelete.
-		aFile writeStreamDo: [ :stream | session game writePgnOn: stream ].
+		aFile writeStreamDo: [ :stream | stream << pgn ].
 		self note: 'Saved in ' , aFile basename ]
 		on: FileException
-		do: [ :error | self note: 'Cannot write ' , aFile basename ]
+		do: [ self note: 'Cannot write ' , aFile basename ]
+]
+
+{ #category : 'actions' }
+ChGameWindow >> saveGif: aFile [
+	"Make a GIF of the main line, seen from the side that the board shows."
+
+	| writer |
+	self stopGif.
+	writer := ChGifWriter on: session game.
+	writer isWhiteBelow: board isWhiteBelow.
+	self note: 'Making ' , aFile basename.
+	gifProcess := [
+		              | result |
+		              result := [
+			                        writer saveAs: aFile.
+			                        'Saved in ' , aFile basename ]
+			                        on: FileException
+			                        do: [ 'Cannot write ' , aFile basename ].
+		              self defer: [ self note: result ] ] forkAt: Processor userBackgroundPriority named: 'Chess GIF'
 ]
 
 { #category : 'accessing' }
@@ -453,6 +496,13 @@ ChGameWindow >> start: aPosition white: aPlayer black: anotherPlayer [
 ChGameWindow >> status [
 
 	^ status
+]
+
+{ #category : 'actions' }
+ChGameWindow >> stopGif [
+
+	gifProcess ifNotNil: [ :process | process terminate ].
+	gifProcess := nil
 ]
 
 { #category : 'private' }

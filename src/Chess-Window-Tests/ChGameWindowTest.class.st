@@ -199,6 +199,18 @@ ChGameWindowTest >> testCloseStopsTheEngine [
 ]
 
 { #category : 'tests - closing' }
+ChGameWindowTest >> testCloseStopsTheGif [
+
+	| file |
+	file := folder / 'game.gif'.
+	window openGame: (ChGame fromPgn: '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 *').
+	window saveGif: file.
+	window window close.
+	self assertEmpty: (Process allSubInstances select: [ :each | each name = 'Chess GIF' and: [ each isTerminated not ] ]).
+	self deny: file exists
+]
+
+{ #category : 'tests - closing' }
 ChGameWindowTest >> testCloseStopsTheOpponent [
 
 	| processes |
@@ -367,6 +379,18 @@ ChGameWindowTest >> testSaveAndOpen [
 	window openFile: file.
 	self assertMoves: 'e4 Kd7'.
 	self assert: window session node isRoot
+]
+
+{ #category : 'tests - files' }
+ChGameWindowTest >> testSaveGif [
+
+	| file |
+	file := folder / 'game.gif'.
+	window openGame: (ChGame fromPgn: '1. e4 e5 *').
+	window saveGif: file.
+	self assertStatus: 'Making game.gif'.
+	self waitUntil: [ window status label = 'Saved in game.gif' ].
+	self assert: (file binaryReadStreamDo: [ :stream | stream next: 3 ]) asString equals: 'GIF'
 ]
 
 { #category : 'tests - playing' }
