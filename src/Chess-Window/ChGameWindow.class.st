@@ -10,7 +10,7 @@ A click on a move of the list shows its position, and so do the arrow keys. A mo
 
 A GIF takes a few seconds to make, so `saveGif:` works in a process of its own.
 
-When I close, the session stops the thinking and the programs, and I stop that process.
+When I close, my dialogs close with me, the session stops the thinking and the programs, and I stop the process of the GIF.
 "
 Class {
 	#name : 'ChGameWindow',
@@ -33,7 +33,8 @@ Class {
 		'claimDrawButton',
 		'resignButton',
 		'note',
-		'gifProcess'
+		'gifProcess',
+		'dialogs'
 	],
 	#category : 'Chess-Window',
 	#package : 'Chess-Window'
@@ -95,53 +96,64 @@ ChGameWindow >> board [
 
 { #category : 'actions' }
 ChGameWindow >> chooseFile: aName type: aString toSave: aBlock [
+	"Answer the window of the dialog."
 
-	(StSaveFilePresenter newApplication: self application)
-		extensions: { aName asFileReference extension } named: aString;
-		nameText: aName;
-		okAction: aBlock;
-		open
+	^ self keepDialog: ((StSaveFilePresenter newApplication: self application)
+			   extensions: { aName asFileReference extension } named: aString;
+			   nameText: aName;
+			   okAction: aBlock;
+			   open)
 ]
 
 { #category : 'actions' }
 ChGameWindow >> chooseFileToOpen [
+	"Answer the window of the dialog."
 
-	(StOpenFilePresenter newApplication: self application)
-		extensions: #( 'pgn' ) named: 'PGN games';
-		okAction: [ :file | self openFile: file ];
-		open
+	^ self keepDialog: ((StOpenFilePresenter newApplication: self application)
+			   extensions: #( 'pgn' ) named: 'PGN games';
+			   okAction: [ :file | self openFile: file ];
+			   open)
 ]
 
 { #category : 'actions' }
 ChGameWindow >> chooseFileToSave [
+	"Answer the window of the dialog."
 
-	self chooseFile: 'game.pgn' type: 'PGN games' toSave: [ :file | self saveFile: file ]
+	^ self chooseFile: 'game.pgn' type: 'PGN games' toSave: [ :file | self saveFile: file ]
 ]
 
 { #category : 'actions' }
 ChGameWindow >> chooseGameFrom: games [
 	"Answer the window of the dialog."
 
-	^ (ChGameList newApplication: self application)
-		  games: games;
-		  whenChosen: [ :game | self openGame: game ];
-		  openDialog
+	^ self keepDialog: ((ChGameList newApplication: self application)
+			   games: games;
+			   whenChosen: [ :game | self openGame: game ];
+			   openDialog)
 ]
 
 { #category : 'actions' }
 ChGameWindow >> chooseGifToSave [
+	"Answer the window of the dialog."
 
-	self chooseFile: 'game.gif' type: 'GIF pictures' toSave: [ :file | self saveGif: file ]
+	^ self chooseFile: 'game.gif' type: 'GIF pictures' toSave: [ :file | self saveGif: file ]
 ]
 
 { #category : 'actions' }
 ChGameWindow >> chooseNewGame [
 	"Answer the window of the dialog."
 
-	^ (ChNewGameDialog newApplication: self application)
-		  session: session;
-		  whenAccepted: [ :position :white :black | self start: position white: white black: black ];
-		  openDialog
+	^ self keepDialog: ((ChNewGameDialog newApplication: self application)
+			   session: session;
+			   whenAccepted: [ :position :white :black | self start: position white: white black: black ];
+			   openDialog)
+]
+
+{ #category : 'actions' }
+ChGameWindow >> closeDialogs [
+
+	dialogs do: [ :dialog | dialog close ].
+	dialogs := #(  )
 ]
 
 { #category : 'initialization' }
@@ -182,6 +194,7 @@ ChGameWindow >> forgetNote [
 { #category : 'initialization' }
 ChGameWindow >> initialize [
 
+	dialogs := #(  ).
 	session := ChGameSession new.
 	session
 		whenDefer: [ :action | self defer: action ];
@@ -299,8 +312,17 @@ ChGameWindow >> initializeWindow: aWindowPresenter [
 		initialExtent: 940 @ 700;
 		whenOpenedDo: [ self bindKeysOf: aWindowPresenter ];
 		whenClosedDo: [
+				self closeDialogs.
 				self stopGif.
 				session close ]
+]
+
+{ #category : 'private' }
+ChGameWindow >> keepDialog: aDialogWindow [
+	"The dialogs do not block me, so I can close before them. I then close them too."
+
+	dialogs := (dialogs reject: [ :dialog | dialog isClosed ]) copyWith: aDialogWindow.
+	^ aDialogWindow
 ]
 
 { #category : 'private' }
@@ -361,10 +383,10 @@ ChGameWindow >> newMoveColumn: aBlock [
 
 { #category : 'updating' }
 ChGameWindow >> note: aString [
-	"Show this in place of the status, until the game changes."
+	"Show this in place of the status, until the game changes. The board stays as it is, for a person can be moving a piece."
 
 	note := aString.
-	self refresh
+	self updateStatus
 ]
 
 { #category : 'actions' }
@@ -388,24 +410,22 @@ ChGameWindow >> openFile: aFile [
 { #category : 'actions' }
 ChGameWindow >> openGame: aGame [
 
-	board isWhiteBelow: true.
+	board
+		cancelMove;
+		isWhiteBelow: true.
 	session openGame: aGame
 ]
 
 { #category : 'updating' }
 ChGameWindow >> refresh [
-	"Show the session as it is now. A long status does not fit beside the board, so its help shows it whole."
+	"Show the session as it is now."
 
-	| text |
 	self updateBoard.
 	self updatePlayers.
 	self updateMoves.
 	self updateButtons.
 	self updateAnnotation.
-	text := note ifNil: [ session status ].
-	status
-		label: text;
-		help: text
+	self updateStatus
 ]
 
 { #category : 'layout' }
@@ -441,9 +461,10 @@ ChGameWindow >> saveFile: aFile [
 
 { #category : 'actions' }
 ChGameWindow >> saveGif: aFile [
-	"Make a GIF of the main line, seen from the side that the board shows."
+	"Make a GIF of the main line, seen from the side that the board shows. A dialog can still ask for it when I am closed, and I then do nothing."
 
 	| writer |
+	session isClosed ifTrue: [ ^ self ].
 	self stopGif.
 	writer := ChGifWriter on: session game.
 	writer isWhiteBelow: board isWhiteBelow.
@@ -493,7 +514,9 @@ ChGameWindow >> sideLayout [
 ChGameWindow >> start: aPosition white: aPlayer black: anotherPlayer [
 	"The person who plays alone against the computer has the pieces below."
 
-	board isWhiteBelow: (aPlayer isPerson or: [ anotherPlayer isPerson not ]).
+	board
+		cancelMove;
+		isWhiteBelow: (aPlayer isPerson or: [ anotherPlayer isPerson not ]).
 	session start: aPosition white: aPlayer black: anotherPlayer
 ]
 
@@ -512,13 +535,16 @@ ChGameWindow >> stopGif [
 
 { #category : 'private' }
 ChGameWindow >> textOf: aFile [
-	"PGN files are in UTF-8, and old ones are in Latin-1."
+	"PGN files are in UTF-8, and old ones are in Windows-1252, which has the letters of Latin-1 and more. A lenient encoder accepts every byte, also those of a file that is no text."
 
 	| bytes |
 	bytes := aFile binaryReadStreamDo: [ :stream | stream upToEnd ].
 	^ [ bytes utf8Decoded ]
 		  on: ZnCharacterEncodingError
-		  do: [ bytes decodeWith: 'latin1' ]
+		  do: [
+				  (ZnCharacterEncoder newForEncoding: 'cp1252')
+					  beLenient;
+					  decodeBytes: bytes ]
 ]
 
 { #category : 'actions' }
@@ -547,10 +573,11 @@ ChGameWindow >> updateAnnotation [
 
 { #category : 'updating' }
 ChGameWindow >> updateBoard [
+	"A new position takes the piece out of the hand of the person, so give one only when it is another. Equal positions can come from different moves, and the board shows the last move."
 
 	board background: self theme windowColor.
-	board chessPosition: session position.
-	board movableColors: session movableColors
+	board chessPosition == session position ifFalse: [ board chessPosition: session position ].
+	board movableColors = session movableColors ifFalse: [ board movableColors: session movableColors ]
 ]
 
 { #category : 'updating' }
@@ -585,4 +612,15 @@ ChGameWindow >> updatePlayers [
 	board isWhiteBelow ifFalse: [ labels := labels reversed ].
 	upperPlayer label: labels first.
 	lowerPlayer label: labels last
+]
+
+{ #category : 'updating' }
+ChGameWindow >> updateStatus [
+	"A long status does not fit beside the board, so its help shows it whole."
+
+	| text |
+	text := note ifNil: [ session status ].
+	status
+		label: text;
+		help: text
 ]

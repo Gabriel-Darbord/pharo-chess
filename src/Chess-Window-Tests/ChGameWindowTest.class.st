@@ -193,6 +193,39 @@ ChGameWindowTest >> tearDown [
 	super tearDown
 ]
 
+{ #category : 'tests - playing' }
+ChGameWindowTest >> testAnswerOfTheComputerKeepsTheSelection [
+	"The person looks at an earlier position and has a piece in the hand when the answer comes."
+
+	window start: ChPosition initial white: ChPerson new black: (ChOpponent level: (ChLevel new
+				  nodes: 1000000000;
+				  yourself)).
+	self click: 'e2 e4'.
+	window session showFirst.
+	self click: 'd2'.
+	window session black stop.
+	self waitUntil: [ window session isThinking not ].
+	self assert: window board selectedSquare equals: (ChSquares named: 'd2')
+]
+
+{ #category : 'tests - closing' }
+ChGameWindowTest >> testCloseClosesTheDialogs [
+
+	| dialogs |
+	self inWorld: [
+			dialogs := {
+				           window chooseNewGame.
+				           window chooseFileToOpen.
+				           window chooseFileToSave.
+				           window chooseGifToSave.
+				           (window chooseGameFrom: { ChGame new }) } ].
+	self runCycles.
+	dialogs do: [ :dialog | self deny: dialog isClosed ].
+	self inWorld: [ window window close ].
+	self runCycles.
+	dialogs do: [ :dialog | self assert: dialog isClosed ]
+]
+
 { #category : 'tests - closing' }
 ChGameWindowTest >> testCloseStopsTheEngine [
 
@@ -237,6 +270,17 @@ ChGameWindowTest >> testCloseStopsTheOpponent [
 	window window close.
 	self waitUntil: [ processes value isEmpty ].
 	self waitUntil: [ window board space isNil ]
+]
+
+{ #category : 'tests - closing' }
+ChGameWindowTest >> testClosedWindowMakesNoGif [
+
+	| file |
+	file := folder / 'game.gif'.
+	window window close.
+	window saveGif: file.
+	self assertEmpty: (Process allSubInstances select: [ :each | each name = 'Chess GIF' and: [ each isTerminated not ] ]).
+	self deny: file exists
 ]
 
 { #category : 'tests - playing' }
@@ -301,6 +345,18 @@ ChGameWindowTest >> testNewGameFromTheDialog [
 ]
 
 { #category : 'tests - files' }
+ChGameWindowTest >> testOpenBinaryFile [
+	"The bytes are no text in UTF-8, and hold no game."
+
+	| file |
+	file := folder / 'picture.pgn'.
+	file binaryWriteStreamDo: [ :stream | stream nextPutAll: (255 to: 0 by: -1) asByteArray ].
+	window openFile: file.
+	self assertMoves: ''.
+	self deny: window status label equals: 'White to move'
+]
+
+{ #category : 'tests - files' }
 ChGameWindowTest >> testOpenBrokenFile [
 
 	| file |
@@ -310,6 +366,22 @@ ChGameWindowTest >> testOpenBrokenFile [
 	file writeStreamDo: [ :stream | stream << '1. e4 e5 2. Ke3 *' ].
 	window openFile: file.
 	self assert: (window status label includesSubstring: 'line 1')
+]
+
+{ #category : 'tests - files' }
+ChGameWindowTest >> testOpenFileFromWindows [
+	"The byte 146 is a curly quote in Windows-1252, and nothing in Latin-1."
+
+	| file |
+	file := folder / 'windows.pgn'.
+	file binaryWriteStreamDo: [ :stream |
+			stream
+				nextPutAll: '[White "O' asByteArray;
+				nextPut: 146;
+				nextPutAll: 'Kelly"] 1. e4 e5 *' asByteArray ].
+	window openFile: file.
+	self assert: (window session game tagAt: 'White') equals: 'O' , (Character value: 16r2019) asString , 'Kelly'.
+	self assertMoves: 'e4 e5'
 ]
 
 { #category : 'tests - files' }
@@ -424,6 +496,39 @@ ChGameWindowTest >> testSaveGif [
 	self assertStatus: 'Making game.gif'.
 	self waitUntil: [ window status label = 'Saved in game.gif' ].
 	self assert: (file binaryReadStreamDo: [ :stream | stream next: 3 ]) asString equals: 'GIF'
+]
+
+{ #category : 'tests - files' }
+ChGameWindowTest >> testSavedGifKeepsTheChoices [
+	"The person goes on playing while the GIF is made."
+
+	self playTwoPersonsFrom: '7k/P7/8/8/8/8/8/K7 w - - 0 1'.
+	window saveGif: folder / 'game.gif'.
+	self click: 'a7 a8'.
+	self assert: window board choices size equals: 4.
+	self waitUntil: [ window status label = 'Saved in game.gif' ].
+	self assert: window board choices size equals: 4.
+	self click: 'a8'.
+	self assertMoves: 'a8=Q+'
+]
+
+{ #category : 'tests - files' }
+ChGameWindowTest >> testSavedGifKeepsThePieceInTheHand [
+
+	| from to |
+	self playTwoPersonsFrom: ChPosition initial fen.
+	from := self pointOf: 'e2'.
+	to := self pointOf: 'e4'.
+	window board eventSimulator
+		mouseDownAt: from;
+		mouseMoveAt: from + to / 2.
+	window saveGif: folder / 'game.gif'.
+	self waitUntil: [ window status label = 'Saved in game.gif' ].
+	window board eventSimulator
+		mouseMoveAt: to;
+		mouseUpAt: to.
+	self runCycles.
+	self assertMoves: 'e4'
 ]
 
 { #category : 'tests - playing' }

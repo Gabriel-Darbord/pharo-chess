@@ -31,7 +31,8 @@ Class {
 		'ending',
 		'errorText',
 		'changedBlock',
-		'deferBlock'
+		'deferBlock',
+		'isClosed'
 	],
 	#category : 'Chess-Window',
 	#package : 'Chess-Window'
@@ -87,8 +88,9 @@ ChGameSession >> claimDraw [
 
 { #category : 'starting' }
 ChGameSession >> close [
-	"Stop the thinking and the programs, and tell nobody."
+	"Stop the thinking and the programs, and tell nobody. No computer thinks for me after this, whatever I am asked."
 
+	isClosed := true.
 	changedBlock := [ ].
 	self stopThinking.
 	white quit.
@@ -119,6 +121,7 @@ ChGameSession >> endSearch: aSearch [
 ChGameSession >> endWith: anOutcome [
 
 	self stopThinking.
+	errorText := nil.
 	ending := anOutcome.
 	self setResult.
 	self changed
@@ -134,12 +137,19 @@ ChGameSession >> game [
 ChGameSession >> initialize [
 
 	super initialize.
+	isClosed := false.
 	changedBlock := [ ].
 	deferBlock := [ :action | action value ].
 	white := ChPerson new.
 	black := ChPerson new.
 	game := ChGame new.
 	node := game root
+]
+
+{ #category : 'testing' }
+ChGameSession >> isClosed [
+
+	^ isClosed
 ]
 
 { #category : 'testing' }
@@ -399,7 +409,7 @@ ChGameSession >> takeBackTarget [
 ChGameSession >> think [
 	"Ask the computer for a move when it has to play at the end of the game."
 
-	(search isNotNil or: [ self isOver or: [ self nextPlayer isPerson ] ]) ifTrue: [ ^ self ].
+	(isClosed or: [ search isNotNil or: [ self isOver or: [ self nextPlayer isPerson ] ] ]) ifTrue: [ ^ self ].
 	search := self nextPlayer search: self lastPosition.
 	search whenOver: [ :each | deferBlock value: [ self endSearch: each ] ]
 ]

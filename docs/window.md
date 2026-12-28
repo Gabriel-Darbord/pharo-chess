@@ -88,14 +88,16 @@ such as `White wins by checkmate (1-0)`.
 ## Open and save
 
 - `Open` reads a PGN file. When it holds many games, a list lets you choose one. A
-  game with an error is left out.
+  game with an error is left out. The file can be in UTF-8, or in Windows-1252 as many
+  old files are.
 - `Save` writes the whole game as PGN, with its variations and comments.
 - `Save GIF` makes an [animated picture](gif.md) of the game.
 - `Copy FEN` puts the shown position in the clipboard.
 
 ## When the window closes
 
-The opponent stops thinking, and the engine that the window started ends.
+The opponent stops thinking, and the engine that the window started ends. The dialogs
+of the window close too.
 
 ## Without the window
 

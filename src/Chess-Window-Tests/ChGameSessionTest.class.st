@@ -114,6 +114,17 @@ ChGameSessionTest >> testCloseStopsAll [
 ]
 
 { #category : 'tests' }
+ChGameSessionTest >> testClosedSessionStartsNothing [
+	"A dialog can still ask for a game when the window is closed."
+
+	session close.
+	self playAgainst: 'e5'.
+	self play: 'e4'.
+	self assertEmpty: computer searches.
+	self deny: session isThinking
+]
+
+{ #category : 'tests' }
 ChGameSessionTest >> testComputerAnswers [
 
 	self playAgainst: 'e5 Nc6'.
@@ -214,6 +225,18 @@ ChGameSessionTest >> testResign [
 	self assert: computer searches last isStopped.
 	self assert: session status equals: 'Black wins by resignation (0-1)'.
 	self assert: session game result equals: '0-1'
+]
+
+{ #category : 'tests - results' }
+ChGameSessionTest >> testResignAfterAnError [
+	"The result takes the place of the error."
+
+	self playAgainst: 'xx'.
+	self play: 'e4'.
+	self answer.
+	self assert: session status equals: 'Script cannot play: no idea'.
+	session resign.
+	self assert: session status equals: 'Black wins by resignation (0-1)'
 ]
 
 { #category : 'tests' }
