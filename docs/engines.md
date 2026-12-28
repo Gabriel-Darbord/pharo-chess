@@ -103,6 +103,12 @@ may take to start and to stop a search.
 No program is left behind. It ends with `quit`, when the image quits, and when the
 image crashes, because its input is then closed.
 
+An engine that ends by itself is noticed after one second at most. The reason is a
+fault of the Pharo VM: on Linux, the signal that a program has ended (`SIGCHLD`)
+can block the whole image. So the library turns this signal off when it starts an
+engine, and OSSubprocess looks for ended programs once each second. This is also
+true for the other programs that your image runs with OSSubprocess.
+
 ## With another project that loads OSSubprocess
 
 The baseline loads OSSubprocess at a commit, because its last release does not run

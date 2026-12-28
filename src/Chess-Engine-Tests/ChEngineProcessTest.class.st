@@ -181,3 +181,13 @@ ChEngineProcessTest >> testQuitDuringASearch [
 	engine quit.
 	self assertEnded: engine connection
 ]
+
+{ #category : 'tests - programs' }
+ChEngineProcessTest >> testVmDoesNotHandleTheSignalOfAnEnd [
+	"The handler of the VM can block the whole image. The index 0 means that no semaphore waits for the signal."
+
+	| accessor |
+	engine := ChUciEngine start: 'true'.
+	accessor := OSSVMProcess vmProcess systemAccessor.
+	self assert: (accessor primSemaIndexFor: accessor primSigChldNumber) equals: 0
+]

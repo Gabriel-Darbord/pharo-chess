@@ -6,7 +6,7 @@ I run the program of an engine on this computer, and talk to it through pipes th
 		send: 'uci';
 		nextLines
 
-I use OSSubprocess, which works on macOS and Linux.
+I use OSSubprocess, which works on macOS and Linux. I remove the handler that it sets for the signal SIGCHLD, because this handler can block the VM. So `isAlive` can answer true for one more second after the program has ended.
 
 `close` answers only when the program has ended. A program that does not end by itself is killed. The program also ends with the image: it is asked to when the image quits, and its input closes if the image crashes.
 
@@ -40,8 +40,8 @@ ChEngineProcess >> close [
 	self isCurrentSession ifFalse: [ ^ self ].
 	self ignoreErrorsIn: [ process closeStdinStream ].
 	(self waitForEnd: 2 seconds) ifFalse: [
-		process sigkill.
-		self waitForEnd: 10 seconds ].
+			self ignoreErrorsIn: [ process sigkill ].
+			self waitForEnd: 10 seconds ].
 	self closeStreams
 ]
 
@@ -87,6 +87,13 @@ ChEngineProcess >> isCurrentSession [
 	^ session == Smalltalk session
 ]
 
+{ #category : 'private' }
+ChEngineProcess >> lookForEnd [
+	"Wake the process of OSSubprocess that looks for programs that have ended, as the signal SIGCHLD would do."
+
+	OSSVMProcess vmProcess sigChldSemaphore signal
+]
+
 { #category : 'talking' }
 ChEngineProcess >> nextLines [
 	"The end of a line can still be missing, and with it a part of a character. So only whole lines are decoded."
@@ -102,6 +109,7 @@ ChEngineProcess >> nextLines [
 ChEngineProcess >> open [
 
 	OSPlatform current isWindows ifTrue: [ ChEngineError signal: 'OSSubprocess runs no programs on Windows' ].
+	self removeSignalHandler.
 	process := OSSUnixSubprocess new.
 	process
 		command: command;
@@ -113,8 +121,8 @@ ChEngineProcess >> open [
 	[ process run ]
 		on: Error
 		do: [ :error |
-			self closeStreams.
-			self failWith: error messageText ]
+				self closeStreams.
+				self failWith: error messageText ]
 ]
 
 { #category : 'accessing' }
@@ -122,6 +130,13 @@ ChEngineProcess >> pid [
 	"Answer the number of the process of the program."
 
 	^ process pid
+]
+
+{ #category : 'private' }
+ChEngineProcess >> removeSignalHandler [
+	"OSSubprocess asks the VM to handle SIGCHLD, the signal that tells that a program has ended. When it arrives while the VM reads its own events, the VM waits for a lock that it holds itself, and the whole image stops for ever (seen on Linux, in `aioInterruptPoll`). Without the signal, OSSubprocess still looks for ended programs once each second. Each new session of the image sets the handler again."
+
+	OSSVMProcess vmProcess systemAccessor restoreSigChld
 ]
 
 { #category : 'talking' }
@@ -149,8 +164,9 @@ ChEngineProcess >> waitForEnd: aDuration [
 	| end |
 	end := DateAndTime now + aDuration.
 	[ process isRunning ] whileTrue: [
-		DateAndTime now > end ifTrue: [ ^ false ].
-		process stdoutStream reader upToEnd.
-		10 milliSeconds wait ].
+			DateAndTime now > end ifTrue: [ ^ false ].
+			process stdoutStream reader upToEnd.
+			self lookForEnd.
+			50 milliSeconds wait ].
 	^ true
 ]
