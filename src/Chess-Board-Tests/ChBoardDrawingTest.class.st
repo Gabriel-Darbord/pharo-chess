@@ -82,6 +82,18 @@ ChBoardDrawingTest >> testMarks [
 ]
 
 { #category : 'tests' }
+ChBoardDrawingTest >> testMarksOfCastling [
+	"A move that castles is written as the king going to its rook. The marks show where the king went."
+
+	| drawing |
+	drawing := self drawing: '4k3/8/8/8/8/8/8/4K2R w K - 0 1'.
+	drawing position: (drawing position playSan: 'O-O').
+	self assert: drawing squaresOfLastMove equals: {
+			(ChSquares named: 'e1').
+			(ChSquares named: 'g1') }
+]
+
+{ #category : 'tests' }
 ChBoardDrawingTest >> testSquareAtPoint [
 
 	| drawing |

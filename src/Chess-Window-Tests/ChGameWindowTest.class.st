@@ -9,7 +9,8 @@ Class {
 	#instVars : [
 		'window',
 		'folder',
-		'hasOtherProcess'
+		'hasOtherProcess',
+		'worldExtent'
 	],
 	#category : 'Chess-Window-Tests',
 	#package : 'Chess-Window-Tests'
@@ -160,12 +161,15 @@ ChGameWindowTest >> runCycles [
 
 { #category : 'running' }
 ChGameWindowTest >> setUp [
+	"An image without a display has a world of 240 by 120, and a click outside the world does nothing."
 
 	super setUp.
 	folder := FileSystem memory workingDirectory.
 	hasOtherProcess := self isWorldCycling.
+	worldExtent := self currentWorld extent.
 	window := ChGameWindow new.
 	self inWorld: [
+			self currentWorld extent: (worldExtent max: 1100 @ 800).
 			window open.
 			window window resize: 940 @ 700 ].
 	self runCycles
@@ -174,7 +178,10 @@ ChGameWindowTest >> setUp [
 { #category : 'running' }
 ChGameWindowTest >> tearDown [
 
-	window window ifNotNil: [ :each | each close ].
+	window ifNotNil: [
+			self inWorld: [
+					window window ifNotNil: [ :each | each close ].
+					self currentWorld extent: worldExtent ] ].
 	self runCycles.
 	super tearDown
 ]

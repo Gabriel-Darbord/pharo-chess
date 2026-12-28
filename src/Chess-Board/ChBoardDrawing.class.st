@@ -17,12 +17,12 @@ Class {
 		'size',
 		'isWhiteBelow',
 		'showsCoordinates',
-		'lastMove',
 		'selectedSquare',
 		'targets',
 		'heldSquare',
 		'heldCenter',
-		'choices'
+		'choices',
+		'lastSquares'
 	],
 	#category : 'Chess-Board',
 	#package : 'Chess-Board'
@@ -169,13 +169,7 @@ ChBoardDrawing >> drawHeldPieceOn: aContext [
 { #category : 'drawing' }
 ChBoardDrawing >> drawMarksOn: aContext [
 
-	lastMove ifNotNil: [
-			self
-				fillSquares: {
-						lastMove from.
-						lastMove to }
-				color: self lastMoveColor
-				on: aContext ].
+	self fillSquares: lastSquares color: self lastMoveColor on: aContext.
 	selectedSquare ifNotNil: [ self fillSquares: { selectedSquare } color: self selectionColor on: aContext ].
 	position isCheck ifTrue: [ self fillSquares: { self kingInCheck } color: self checkColor on: aContext ]
 ]
@@ -280,6 +274,7 @@ ChBoardDrawing >> initialize [
 
 	super initialize.
 	position := ChPosition initial.
+	lastSquares := #(  ).
 	size := 480.
 	isWhiteBelow := true.
 	showsCoordinates := true.
@@ -346,7 +341,7 @@ ChBoardDrawing >> position: aPosition [
 	"Show this position and mark the move that led to it. What the player had selected is over."
 
 	position := aPosition.
-	lastMove := aPosition lastMove.
+	lastSquares := self squaresOfLastMove.
 	self clearMarks
 ]
 
@@ -426,6 +421,20 @@ ChBoardDrawing >> squareOfChoice: aMove [
 ChBoardDrawing >> squareSize [
 
 	^ (size // 8) asInteger
+]
+
+{ #category : 'accessing' }
+ChBoardDrawing >> squaresOfLastMove [
+	"Answer the square that the piece left and the one it reached. After castling, these are the squares of the king."
+
+	| move before |
+	move := position lastMove ifNil: [ ^ #(  ) ].
+	before := position previous.
+	^ {
+		  move from.
+		  ((before isCastling: move)
+			   ifTrue: [ before kingTargetOf: move ]
+			   ifFalse: [ move to ]) }
 ]
 
 { #category : 'colors' }
