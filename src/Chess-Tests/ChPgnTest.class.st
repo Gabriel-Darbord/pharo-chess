@@ -68,6 +68,22 @@ ChPgnTest >> testCommentWithABrace [
 ]
 
 { #category : 'tests - reading' }
+ChPgnTest >> testCommentWithBracketsAndABrace [
+	"Only a name and a quoted value make a tag."
+
+	#( '[see the diagram]' '[#]' '[%cal Ga1a8]' '[Smith]' '[Smith, "Chess"]' '[' ) do: [ :text |
+			| game |
+			game := ChGame fromPgn: (self lines: {
+						         '1. e4 { The plan:'.
+						         text.
+						         'with the set {a4, b5 is good } e5 2. Nf3 *' }).
+			self assert: game root children first comment equals: (self lines: {
+						 'The plan:'.
+						 text.
+						 'with the set {a4, b5 is good' }) ]
+]
+
+{ #category : 'tests - reading' }
 ChPgnTest >> testCommentsAndMarks [
 
 	| game move |
@@ -195,6 +211,50 @@ ChPgnTest >> testReadingGoesOnAfterAnErrorBeforeAComment [
 		assertReading: #( '[White "Anna"]' '' '1. e5 { oops *' '' '[White "Boris"]' '' '1. e4 { good } *' )
 		findsGamesOf: #( 'Boris' )
 		errorsOnLines: #( 3 )
+]
+
+{ #category : 'tests - errors' }
+ChPgnTest >> testReadingGoesOnAfterAnErrorBeforeTheMoves [
+	"The moves after the text belong to the wrong game, even after a blank line."
+
+	#( '{ intro }' '{ one } { two }' '; intro' '{ intro' 'Some words of 2012.' '$1' ) do: [ :text |
+			self
+				assertReading: {
+						'[White "Anna"]'.
+						'[FEN "?"]'.
+						''.
+						text.
+						''.
+						'1. e4 *'.
+						''.
+						'[White "Boris"]'.
+						''.
+						'1. d4 *' }
+				findsGamesOf: #( 'Boris' )
+				errorsOnLines: #( 2 ) ].
+	#( '{ intro' 'Some words of 2012.' '$1' ) do: [ :text |
+			self
+				assertReading: {
+						'[White "Anna"]'.
+						''.
+						text.
+						''.
+						'1. e4 *'.
+						''.
+						'1. d4 *' }
+				findsGamesOf: #( '' )
+				errorsOnLines: #( 3 ) ].
+	self assertReading: #( '{ intro' '' '1. e4 *' ) findsGamesOf: #( '' ) errorsOnLines: #( 1 )
+]
+
+{ #category : 'tests - errors' }
+ChPgnTest >> testReadingGoesOnAfterAnErrorBetweenTags [
+
+	self
+		assertReading: #( '[White "Anna"]]' '[Black "Zoe"]' '' '1. e4 *' '' '[White "Boris"]' '' '1. e4 *' )
+		findsGamesOf: #( 'Boris' )
+		errorsOnLines: #( 1 ).
+	self assertReading: #( '[White "Anna"] 1. e5 *' '[White "Boris"]' '' '1. e4 *' ) findsGamesOf: #( 'Boris' ) errorsOnLines: #( 1 )
 ]
 
 { #category : 'tests - errors' }

@@ -12,7 +12,7 @@ What is wrong is a `ChNotationError`, with its line and column. After an error, 
 		do: [ :game | games add: game ]
 		onError: [ :error | Transcript show: error messageText; cr ]
 
-Internal representation: `node` is the last node I made. `variations` holds, for each variation that is open, its place and the node to go back to at its end. A place is a point: the column @ the line. `places` holds the place of the value of each tag. `recovery` is a block that goes to the next game when the reading of this one stops with an error.
+Internal representation: `node` is the last node I made. `variations` holds, for each variation that is open, its place and the node to go back to at its end. A place is a point: the column @ the line. `places` holds the place of the value of each tag. `recovery` is a block that goes to the next game when the reading of this one stops with an error. `needsFirstMove` is true from the tags of a game to its `1.`, which then starts no other game.
 "
 Class {
 	#name : 'ChPgnReader',
@@ -26,7 +26,8 @@ Class {
 		'variations',
 		'isVariationStart',
 		'commentBefore',
-		'recovery'
+		'recovery',
+		'needsFirstMove'
 	],
 	#category : 'Chess-Core-Notations',
 	#package : 'Chess-Core',
@@ -117,6 +118,12 @@ ChPgnReader >> failUnclosedVariation [
 	self fail: 'the variation has no closing parenthesis' at: variations last key
 ]
 
+{ #category : 'private - recovery' }
+ChPgnReader >> isAtNextGame [
+
+	^ scanner isAtTag or: [ needsFirstMove not and: [ scanner isAtFirstMove ] ]
+]
+
 { #category : 'private - tags' }
 ChPgnReader >> isChess960 [
 	"Sites write the same variant in several ways, such as Chess960, Chess 960 and Fischerandom."
@@ -147,14 +154,22 @@ ChPgnReader >> next [
 	"Answer the next game, or nil at the end."
 
 	self atEnd ifTrue: [ ^ nil ].
+	needsFirstMove := true.
 	recovery := [ self skipTagsAndMoves ].
 	self
 		readTags;
 		startGame.
-	recovery := [ self skipMoves ].
+	needsFirstMove := tags isNotEmpty.
 	self readMoves.
 	recovery := [ ].
 	^ game
+]
+
+{ #category : 'private - moves' }
+ChPgnReader >> passNumber: aString [
+	"The number of the first move tells that the moves of this game have started."
+
+	(aString = '1' and: [ scanner peek = $. ]) ifTrue: [ needsFirstMove := false ]
 ]
 
 { #category : 'private - errors' }
@@ -170,7 +185,9 @@ ChPgnReader >> readComment [
 	place := self place.
 	scanner skip.
 	self addComment: (scanner nextComment ifNil: [
-				 recovery := [ scanner skipUnclosedComment ].
+				 recovery := [
+					             scanner skipUnclosedComment.
+					             self skipMoves ].
 				 self fail: 'the comment has no closing brace' at: place ])
 ]
 
@@ -221,6 +238,7 @@ ChPgnReader >> readMove: aString at: place [
 	move := [ node position moveFromSan: aString ]
 		        on: ChNotationError
 		        do: [ :error | self fail: error problem at: place + (error column - 1 @ 0) ].
+	needsFirstMove := false.
 	node := node addChildAfter: move.
 	node commentBefore: commentBefore.
 	commentBefore := ''.
@@ -296,7 +314,9 @@ ChPgnReader >> readWord [
 	place := self place.
 	word := scanner nextWord.
 	word ifEmpty: [ self fail: 'this character has no meaning here' ].
-	(word allSatisfy: [ :character | character between: $0 and: $9 ]) ifTrue: [ ^ false ].
+	(word allSatisfy: [ :character | character between: $0 and: $9 ]) ifTrue: [
+			self passNumber: word.
+			^ false ].
 	(ChGame results includes: word) ifTrue: [ ^ self readResult: word ].
 	self readMove: word at: place.
 	^ false
@@ -323,9 +343,7 @@ ChPgnReader >> setStream: aStream [
 ChPgnReader >> skipComment [
 
 	scanner skip.
-	scanner nextComment ifNotNil: [ ^ false ].
-	scanner skipUnclosedComment.
-	^ true
+	scanner nextComment ifNil: [ scanner skipUnclosedComment ]
 ]
 
 { #category : 'private - recovery' }
@@ -333,8 +351,10 @@ ChPgnReader >> skipElement [
 	"Answer whether the game ends here."
 
 	| character word |
-	character := scanner peek ifNil: [ ^ true ].
-	character = ${ ifTrue: [ ^ self skipComment ].
+	character := scanner peek.
+	character = ${ ifTrue: [
+			self skipComment.
+			^ false ].
 	character = $; ifTrue: [
 			scanner restOfLine.
 			^ false ].
@@ -342,23 +362,22 @@ ChPgnReader >> skipElement [
 	(character = $) and: [ variations isNotEmpty ]) ifTrue: [ variations removeLast ].
 	word := scanner nextWord.
 	word ifEmpty: [ scanner skip ].
+	self passNumber: word.
 	^ (ChGame results includes: word) and: [ self isEndOfGame ]
 ]
 
 { #category : 'private - recovery' }
 ChPgnReader >> skipMoves [
 
-	[ scanner peek isNil or: [ scanner isAtGameStart or: [ self skipElement ] ] ] whileFalse
+	[ scanner peek isNil or: [ self isAtNextGame or: [ self skipElement ] ] ] whileFalse
 ]
 
 { #category : 'private - recovery' }
 ChPgnReader >> skipTagsAndMoves [
-	"The first text after the tags belongs to the same game, even after a blank line."
+	"Tags on the lines after an error belong to the same game when its moves have not started."
 
-	scanner
-		skipTagLines;
-		peek.
-	(scanner isAtTag or: [ self skipElement ]) ifFalse: [ self skipMoves ]
+	needsFirstMove ifTrue: [ scanner skipTagLines ].
+	self skipMoves
 ]
 
 { #category : 'private - tags' }

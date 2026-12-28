@@ -138,7 +138,11 @@ After an error, the next game starts in one of these places:
 - at a line that starts with a tag;
 - at `1.` after a blank line.
 
-A comment without its closing brace ends at the same places, but not at a result.
+When the wrong game has tags and its moves have not started, the first `1.` belongs
+to it. So the moves of a refused game are not read as a game without tags.
+
+A comment without its closing brace ends at a tag or at `1.`, but not at a result.
 There is one exception: when a closing brace comes later in the file, the comment
 goes on to it, as PGN says. It stops before that only when another comment opens
-after the tags of another game.
+after the tags of another game. Here a tag is a name and a quoted value between
+brackets, so a comment can hold a text such as `[see the diagram]`.

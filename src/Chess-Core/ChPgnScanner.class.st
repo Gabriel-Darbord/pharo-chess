@@ -8,7 +8,7 @@ I read the characters of a PGN file for `ChPgnReader`, and know the line and the
 
 I hold one line at a time, so a file of any size can be read. `peek` goes over blanks and line ends to the next character that matters. I leave out the lines that start with `%`, which PGN keeps for other programs.
 
-A comment without its closing brace could go on to the end of the file. So `nextComment` keeps the lines that it passes, and puts them back in `pendingLines` when it finds no end.
+A comment without its closing brace could go on to the end of the file. So `nextComment` keeps the lines that it passes, and puts them back in `pendingLines` when it finds no end. In the text of a comment, only a name and a quoted value between brackets are a tag, see `isAtWholeTag`.
 "
 Class {
 	#name : 'ChPgnScanner',
@@ -54,15 +54,14 @@ ChPgnScanner >> isAfterBlankLine [
 ]
 
 { #category : 'testing' }
-ChPgnScanner >> isAtGameStart [
-	"Answer whether another game starts here: with a tag, or with its first move after a blank line."
+ChPgnScanner >> isAtFirstMove [
+	"Answer whether the first move of a game starts here, after a blank line."
 
-	^ self isAtTag or: [
-			  isAfterBlankLine and: [
-					  self isAtLineStart and: [
-							  | text |
-							  text := line trimLeft.
-							  (text beginsWith: '1.') and: [ (text beginsWith: '1..') not ] ] ] ]
+	^ isAfterBlankLine and: [
+			  self isAtLineStart and: [
+					  | text |
+					  text := line trimLeft.
+					  (text beginsWith: '1.') and: [ (text beginsWith: '1..') not ] ] ]
 ]
 
 { #category : 'private' }
@@ -79,6 +78,13 @@ ChPgnScanner >> isAtTag [
 			  | text |
 			  text := line trimLeft.
 			  (text beginsWith: '[') and: [ (text beginsWith: '[%') not ] ]
+]
+
+{ #category : 'testing' }
+ChPgnScanner >> isAtWholeTag [
+	"Answer whether the line starts with a tag that has a name and a quoted value. The text of a comment can have other brackets, such as [see the diagram]."
+
+	^ self isAtTag and: [ line trimLeft matchesRegex: '\[\s*[\w+#=:\-]+\s*".*"\s*\].*' ]
 ]
 
 { #category : 'accessing' }
@@ -266,7 +272,7 @@ ChPgnScanner >> skipUnclosedComment [
 
 	[
 		self nextTextLine.
-		line isNil or: [ self isAtGameStart ] ] whileFalse
+		line isNil or: [ self isAtWholeTag or: [ self isAtFirstMove ] ] ] whileFalse
 ]
 
 { #category : 'private' }
@@ -283,7 +289,7 @@ ChPgnScanner >> textOfCommentPassing: passed ifUnclosed: aBlock [
 			self nextLine.
 			line ifNil: [ ^ aBlock value ].
 			passed add: line.
-			hasTag := hasTag or: [ self isAtTag ].
+			hasTag := hasTag or: [ self isAtWholeTag ].
 			(hasTag and: [ self opensComment ]) ifTrue: [ ^ aBlock value ] ].
 	contents << (line copyFrom: index to: end - 1).
 	index := end + 1.
