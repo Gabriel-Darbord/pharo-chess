@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         version: [ 130, 140, 150 ]
-        attempt: [ 1, 2, 3 ]
+        attempt: [ 1, 2, 3, 4 ]
     name: Stress ${{ matrix.version }} (${{ matrix.attempt }})
     timeout-minutes: 9
     steps:
@@ -56,7 +56,7 @@ jobs:
               sleep 5; grep -q '^DONE' ../s$1.log && break
               n=$(wc -c < ../s$1.log); [ $n = $prev ] && still=$((still+1)) || still=0; prev=$n
               if [ $still -ge 5 ]; then
-                pid=$(pgrep -f "/tmp/s/vm/lib/pharo.*" | while read p; do [ "$(readlink /proc/$p/cwd)" = /tmp/s/r$1 ] && echo $p; done | tail -1)
+                pid=$(for p in $(pgrep pharo); do case "$(sudo readlink /proc/$p/cwd)" in */r$1) echo $p;; esac; done | tail -1)
                 { echo "STALL $1 pid $pid"; ps -ef --forest | grep -E "pharo|sh -c|stockfish|sleep 60|defunct" | grep -v grep | cut -c1-150
                 sudo timeout 60 gdb -p $pid -batch -ex 'thread apply all bt 30' 2>&1 | grep -E '^(#|Thread)'
                 n=$(wc -l < ../s$1.log); kill -USR1 $pid; sleep 6; tail -n +$n ../s$1.log | head -250; kill -KILL $pid; } > ../stall$1.txt 2>&1
