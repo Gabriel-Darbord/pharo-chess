@@ -14,7 +14,8 @@ SmalltalkCISpec {
       'Chess-Tests',
       'Chess-Engine-Tests',
       'Chess-Opponent-Tests',
-      'Chess-Board-Tests'
+      'Chess-Board-Tests',
+      'Chess-Window-Tests'
     ]
   }
 }

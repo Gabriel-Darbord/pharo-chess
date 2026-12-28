@@ -13,7 +13,7 @@ I do one search at a time: a new one stops the one before it. I know the moves t
 "
 Class {
 	#name : 'ChOpponent',
-	#superclass : 'Object',
+	#superclass : 'ChPlayer',
 	#instVars : [
 		'level',
 		'thinker',
@@ -23,6 +23,18 @@ Class {
 	#category : 'Chess-Opponent',
 	#package : 'Chess-Opponent'
 }
+
+{ #category : 'accessing' }
+ChOpponent class >> choiceOrder [
+
+	^ 2
+]
+
+{ #category : 'accessing' }
+ChOpponent class >> choices [
+
+	^ ChLevel all collect: [ :level | self level: level ]
+]
 
 { #category : 'instance creation' }
 ChOpponent class >> level: aLevel [
@@ -62,6 +74,12 @@ ChOpponent >> moveFor: aSearch [
 	"The process of the search sends me this. The search before it can still need a moment to stop."
 
 	^ mutex critical: [ aSearch isStopped ifFalse: [ thinker bestMoveIn: aSearch position while: [ aSearch isStopped not ] ] ]
+]
+
+{ #category : 'accessing' }
+ChOpponent >> name [
+
+	^ 'Pharo, ' , level name asLowercase
 ]
 
 { #category : 'printing' }

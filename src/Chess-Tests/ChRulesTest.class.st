@@ -121,6 +121,16 @@ ChRulesTest >> testCounters [
 	self assert: position isWhiteToMove
 ]
 
+{ #category : 'tests - ends of the game' }
+ChRulesTest >> testDescriptionOfAnOutcome [
+
+	self assert: (ChPosition initial playAllSan: 'f3 e5 g4 Qh4') outcome description equals: 'Black wins by checkmate'.
+	self assert: (ChOutcome resignationOf: #black) description equals: 'White wins by resignation'.
+	self assert: (ChOutcome resignationOf: #white) result equals: '0-1'.
+	self assert: (ChOutcome drawBy: #stalemate) description equals: 'Draw: stalemate'.
+	self assert: ChPosition initial outcome description equals: 'The game is not over'
+]
+
 { #category : 'tests' }
 ChRulesTest >> testDoubleCheck [
 
